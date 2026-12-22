@@ -1,0 +1,95 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to the same branch or pull request cancels the build it replaces.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Keep in sync with build.ps1, README.md and Godot.NET.Sdk in game/Uni3D.csproj
+  GODOT_VERSION: 4.8-stable
+
+jobs:
+  windows:
+    name: Windows x86_64 (release)
+    # Comes with the Visual Studio 2022 C++ tools that Native AOT needs.
+    runs-on: windows-2022
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Restore Godot from the cache
+        id: godot-cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            ${{ runner.temp }}/godot
+            ~/AppData/Roaming/Godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-mono-windows-x86_64
+
+      # Same steps as in README.md. The templates are a 1.1 GB download, of which about 200 MB is kept.
+      - name: Download Godot and its export templates
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $url = "https://github.com/godotengine/godot/releases/download/$env:GODOT_VERSION"
+          $sums = curl.exe -sSL --fail --retry 3 "$url/SHA512-SUMS.txt"
+
+          function Get-Verified([string]$file) {
+              $path = Join-Path $env:RUNNER_TEMP $file
+              curl.exe -sSL --fail --retry 3 -o $path "$url/$file"
+              $line = $sums | Select-String -SimpleMatch $file | Select-Object -First 1
+              if (-not $line) { throw "No checksum published for $file" }
+              $expected = ($line.Line -split '\s+')[0]
+              if ((Get-FileHash $path -Algorithm SHA512).Hash -ne $expected) { throw "Checksum mismatch: $file" }
+              $path
+          }
+
+          $tar = "$env:SystemRoot\System32\tar.exe"
+
+          $godot = Join-Path $env:RUNNER_TEMP 'godot'
+          New-Item -ItemType Directory -Force $godot | Out-Null
+          $zip = Get-Verified "Godot_v${env:GODOT_VERSION}_mono_win64.zip"
+          & $tar -xf $zip -C $godot --strip-components=1
+
+          $templates = "$env:APPDATA\Godot\export_templates\$($env:GODOT_VERSION -replace '-', '.').mono"
+          New-Item -ItemType Directory -Force $templates | Out-Null
+          $tpz = Get-Verified "Godot_v${env:GODOT_VERSION}_mono_export_templates.tpz"
+          & $tar -xf $tpz -C $templates --strip-components=1 "templates/version.txt" "templates/windows_*_x86_64*"
+
+          Remove-Item $zip, $tpz
+
+      - name: Add Godot to PATH
+        run: Join-Path $env:RUNNER_TEMP 'godot' | Add-Content $env:GITHUB_PATH
+
+      - name: Build
+        run: ./build.ps1
+
+      - name: Upload the game
+        id: upload
+        uses: actions/upload-artifact@v7
+        with:
+          name: Uni3D-windows-x86_64
+          path: build/
+          if-no-files-found: error
+
+      - name: Add the download link to the run summary
+        env:
+          ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
+        run: |
+          "### [Download Uni3D for Windows]($env:ARTIFACT_URL)`n`nUnzip it, then run ``Uni3D.exe``." |
+              Add-Content $env:GITHUB_STEP_SUMMARY

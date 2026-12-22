@@ -101,10 +101,19 @@ AOT can break code that relies on reflection, so test the exported game, not jus
 To share the game, send the whole `build/` folder: the `.exe` needs the files next to it.
 Players don't need Godot or .NET installed.
 
+### Builds on GitHub
+
+`.github/workflows/build.yml` runs `build.ps1` in release mode on every push to `main` and every pull
+request. You can also start it by hand from the **Actions** tab. To get the game, open a run and use
+the download link in its summary (you must be signed in to GitHub, and the link expires).
+
+When upgrading Godot, change the version in `build.yml`, `build.ps1`, `game/Uni3D.csproj` and this file.
+
 ## Layout
 
 ```
 uni3d/
+├── .github/workflows/     builds the game on GitHub
 ├── build.ps1              exports the game to build/
 ├── game/                  Godot project (res://)
 │   ├── project.godot
