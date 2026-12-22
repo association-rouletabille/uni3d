@@ -107,6 +107,10 @@ Players don't need Godot or .NET installed.
 request. You can also start it by hand from the **Actions** tab. To get the game, open a run and use
 the download link in its summary (you must be signed in to GitHub, and the link expires).
 
+The bottom right corner of the game shows its build: UTC build date and commit, such as
+`v2026-12-22+8e3185c1`. Builds made outside GitHub end in `+dev`.
+The frame rate is shown below it.
+
 When upgrading Godot, change the version in `build.yml`, `build.ps1`, `game/Uni3D.csproj` and this file.
 
 Every month, Dependabot (`.github/dependabot.yml`) opens pull requests for new .NET 10 SDKs, which bring the
@@ -126,6 +130,7 @@ uni3d/
 │   ├── modeling/          OpenSCAD-style C# modeling library (Scad, Shape, ShapeModel)
 │   ├── scenes/            .tscn scenes, with their scripts alongside
 │   │   ├── main.tscn      entry scene
+│   │   ├── ui/            2D overlays (build version and FPS, loaded in every scene)
 │   │   └── unicycle/      the main character (Unicycle.cs = the model)
 │   ├── shaders/           toon shading, outlines, procedural texture shaders
 │   ├── materials/         .tres materials and procedural texture resources

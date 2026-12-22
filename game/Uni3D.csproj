@@ -6,6 +6,15 @@
     <RootNamespace>Uni3D</RootNamespace>
   </PropertyGroup>
 
+  <!-- Shown in the game window (scenes/ui/BuildVersion.cs): vYYYY-MM-DD+<commit>, or +dev outside GitHub. -->
+  <PropertyGroup>
+    <BuildCommit>dev</BuildCommit>
+    <BuildCommit Condition="'$(GITHUB_ACTIONS)' == 'true' And '$(GITHUB_SHA)' != ''">$(GITHUB_SHA.Substring(0, 8))</BuildCommit>
+    <InformationalVersion>v$([System.DateTime]::UtcNow.ToString('yyyy-MM-dd'))+$(BuildCommit)</InformationalVersion>
+    <!-- .NET would otherwise append the full commit sha. -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+
   <!-- Release exports only: compile to machine code. The editor, F5 and debug exports use regular .NET. -->
   <PropertyGroup Condition="'$(Configuration)' == 'ExportRelease'">
     <PublishAot>true</PublishAot>
