@@ -1,0 +1,20 @@
+<Project Sdk="Godot.NET.Sdk/4.8.0">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Uni3D</RootNamespace>
+  </PropertyGroup>
+
+  <!-- Release exports only: compile to machine code. The editor, F5 and debug exports use regular .NET. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'ExportRelease'">
+    <PublishAot>true</PublishAot>
+    <!-- The symbols (about 50 MB) stay in game/.godot/mono/temp and out of the exported game. -->
+    <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
+  </PropertyGroup>
+  <!-- Godot finds these classes by name at run time, so AOT must not remove them as unused. -->
+  <ItemGroup Condition="'$(Configuration)' == 'ExportRelease'">
+    <TrimmerRootAssembly Include="GodotSharp" />
+    <TrimmerRootAssembly Include="Uni3D" />
+  </ItemGroup>
+</Project>

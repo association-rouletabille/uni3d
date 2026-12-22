@@ -1,0 +1,69 @@
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+
+namespace Uni3D.Modeling;
+
+/// <summary>
+/// OpenSCAD-named building functions. Use with <c>using static Uni3D.Modeling.Scad;</c>
+/// so models read like .scad files: <c>Difference(Cube(10, center: true), Sphere(6))</c>.
+/// Parameters are doubles so models don't need <c>0.4f</c> suffixes.
+/// </summary>
+public static class Scad
+{
+    // --- 3D primitives ---
+
+    /// <summary>cube(size, center)</summary>
+    public static Shape Cube(double size, bool center = false) => Cube(size, size, size, center);
+
+    /// <summary>cube([x, y, z], center)</summary>
+    public static Shape Cube(double x, double y, double z, bool center = false) =>
+        new Box(new Vector3((float)x, (float)y, (float)z), center);
+
+    /// <summary>sphere(r, $fn)</summary>
+    public static Shape Sphere(double r, int fn = 0) => new SphereShape(r, fn);
+
+    /// <summary>cylinder(h, r | r1 + r2, center, $fn)</summary>
+    public static Shape Cylinder(double h, double r = 1, double? r1 = null, double? r2 = null,
+                                 bool center = false, int fn = 0) =>
+        new CylinderShape(h, r1 ?? r, r2 ?? r, center, fn);
+
+    /// <summary>Torus around the Z axis: R = center of the tube to the axis, r = tube radius.</summary>
+    public static Shape Torus(double R, double r, int fn = 0) => new TorusShape(R, r, fn);
+
+    // --- Booleans ---
+
+    public static Shape Union(params Shape[] shapes) => Flatten(BooleanOp.Union, shapes);
+    public static Shape Union(IEnumerable<Shape> shapes) => Union(shapes.ToArray());
+
+    /// <summary>difference(): the first shape minus all the others.</summary>
+    public static Shape Difference(params Shape[] shapes) => new BooleanShape(BooleanOp.Difference, shapes);
+
+    public static Shape Intersection(params Shape[] shapes) => new BooleanShape(BooleanOp.Intersection, shapes);
+
+    /// <summary>OpenSCAD for loop helper: <c>For(0, 7, i => ...)</c>, both ends included, unioned.</summary>
+    public static Shape For(int from, int to, System.Func<int, Shape> body) =>
+        Union(Enumerable.Range(from, to - from + 1).Select(body));
+
+    // --- Helpers ---
+
+    /// <summary>OpenSCAD rotate([x, y, z]) in degrees: about X first, then Y, then Z.</summary>
+    public static Basis RotationBasis(double x, double y, double z) =>
+        new Basis(Vector3.Back, Mathf.DegToRad((float)z)) *     // Z axis (0, 0, 1)
+        new Basis(Vector3.Up, Mathf.DegToRad((float)y)) *       // Y axis
+        new Basis(Vector3.Right, Mathf.DegToRad((float)x));     // X axis
+
+    /// <summary>Flat-colored toon material (all textures stay procedural).</summary>
+    public static Material ToonMaterial(Color color) => new StandardMaterial3D
+    {
+        AlbedoColor = color,
+        DiffuseMode = BaseMaterial3D.DiffuseModeEnum.Toon,
+        SpecularMode = BaseMaterial3D.SpecularModeEnum.Toon,
+        RimEnabled = true,
+        Rim = 0.3f,
+    };
+
+    // a + b + c builds one union with three children instead of nested unions.
+    private static Shape Flatten(BooleanOp op, Shape[] shapes) => new BooleanShape(op,
+        shapes.SelectMany(s => s is BooleanShape b && b.Op == op ? b.Children : new[] { s }).ToList());
+}

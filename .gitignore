@@ -1,0 +1,30 @@
+# Godot 4 cache (imported assets, shader cache, editor state) - regenerated on open
+.godot/
+
+# Exported builds
+build/
+
+# Blender backups
+*.blend1
+*.blend2
+
+# C# / .NET (if ever used)
+.mono/
+bin/
+obj/
+*.user
+
+# godot-rust (if ever used)
+target/
+
+# Audio renders / bounces of the synth (music is generated, never stored)
+*.wav
+*.ogg
+*.mp3
+
+# OS / editor clutter
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
