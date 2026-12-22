@@ -7,9 +7,11 @@ using static Uni3D.Modeling.Scad;
 namespace Uni3D;
 
 /// <summary>
-/// The unicycle, OpenSCAD style, with the dimensions of a QU-AX QX #rgb Disc Muni 27.5"
-/// and 125 mm cranks. Meters, Z up, rolls along +Y, axle along X (+X = rider's right).
+/// The unicycle, OpenSCAD style. Its proportions come from a QU-AX QX #rgb Disc Muni 27.5" with
+/// 125 mm cranks, made toon-ish: no spokes or cranks, so the rim and the pedals float in place.
+/// Meters, Z up, rolls along +Y, axle along X (+X = rider's right).
 ///
+/// [toon]  = chosen for looks
 /// [spec]  = published by QU-AX or a dealer (sources in notes.md)
 /// [photo] = measured on the official product photos, a few mm of error
 /// [est]   = plausible value, no source found
@@ -17,60 +19,63 @@ namespace Uni3D;
 [Tool]
 public partial class Unicycle : ShapeModel
 {
-	const string Paint = "#e8553e";       // frame, seat post, clamp and rim
+	const string Paint = "#e8553e";       // frame
 	const string Black = "#1d1d1d";
 	const string HubRed = "#c4202f";
 	const string Steel = "#b0b0b0";
+	const string Accent = "#f7c325";      // saddle handle and bumper
+	const string ClampGreen = "#2f9e44";
 
-	// Wheel: 27.5 x 3.0" tire (ETRTO 80-584)
-	const double WheelR = 0.370;          // [est] outer radius: 584 mm bead seat + 3.0" tire, about 740 mm across
-	const double BeadR = 0.292;           // [spec] 584 mm / 2
-	const double TireW = 0.076;           // [spec] 3.0", nominal
-	const double RimW = 0.045;            // [spec]
-	const double RimR = 0.298;            // [est] bead seat + 6 mm flange
+	// Wheel: a donut on a rim
+	const double WheelR = 0.370;          // [est] outer radius, as with the real 27.5 x 3.0" tire
+	public const double TireR = 0.065;    // [toon] radius of the donut's tube: 130 mm wide (the real tire: 76 mm)
+	const double TireCenter = WheelR - TireR;   // from the axle to the middle of the tube
+	const double RimW = 0.060;            // [toon]
+	const double RimR = 0.255;            // [toon] its edges sink 8 mm into the tire
 	const double RimDepth = 0.025;        // [photo]
-	const int Spokes = 36;                // [spec] 36-hole hub
 
 	// Hub and disc
-	const double BearingX = 0.050;        // [spec] 100 mm between bearing centers
+	const double BearingX = 0.068;        // [toon] from the middle to each bearing (the real hub: 50 mm)
 	const double BearingR = 0.021;        // [spec] 42 x 24 x 12 mm bearings
 	const double BearingW = 0.012;        // [spec]
 	const double SpindleR = 0.012;        // [spec]
-	const double FlangeRightX = 0.030;    // [est]
-	const double FlangeLeftX = -0.022;    // [est] closer to the middle, to make room for the disc
-	const double RotorR = 0.080;          // [spec] 160 mm rotor
-	const double RotorX = -0.034;         // [photo] on the hub, inside the left fork leg
+	const double SpindleL = 0.172;        // [toon] stops just outside the bearing housings
+	const double DiscR = 0.095;           // [toon] solid, centered on the hub (the real rotor: 80 mm, on the left)
+	const double DiscT = 0.010;           // [toon]
 
 	// Frame, heights measured from the axle
-	const double CrownH = 0.378;          // [spec] axle to lower end of the crown
-	const double LegX = 0.062;            // 94 mm clear width at the tire [spec] + leg radius
-	const double LegR = 0.015;            // [photo]
-	const double LegTipR = 0.011;         // [photo]
-	const double ArchH = 0.345;           // [photo] where the legs start to arch
-	const double SeatTubeR = 0.0349 / 2;  // [spec]
-	const double SeatTubeTop = 0.568;     // [photo] 190 mm seat tube
-	const double PostR = 0.0316 / 2;      // [spec]
+	const double CrownH = 0.405;          // [toon] lower end of the seat tube, 35 mm above the tire
+	const double LegX = 0.100;            // [toon] tire + 13 mm clearance + leg radius
+	const double KneeX = 0.091;           // [toon] the legs are thinner and closer to the wheel below the knee
+	const double KneeH = 0.188;           // [photo]
+	const double LegR = 0.022;            // [toon] (the real one: 15 mm)
+	const double LegTipR = 0.017;         // [toon] (11 mm)
+	const double ArchH = 0.325;           // [toon] where the legs start to arch
+	const double SeatTubeR = 0.025;       // [toon] (17.5 mm)
+	const double SeatTubeTop = 0.568;     // [photo]
+	const double PostR = 0.020;           // [toon] (15.8 mm)
 	const double PostTop = 0.656;         // [photo] adjustable on the real one
 
-	// Drive
-	const double CrankL = 0.125;          // [spec] QU-AX 125/145 dual-hole cranks, pedal in the 125 mm hole
-	const double CrankOuterHole = 0.145;  // [spec]
-	const double CrankX = 0.086;          // [photo] clears the fork legs
-	const double CrankT = 0.018;          // [est]
-	const double PedalSize = 0.100;       // [est]
-	const double CrankAngle = 51;         // degrees forward of straight down
+	// Pedals: they circle the axle as if the cranks were still there
+	const double PedalOrbit = 0.125;      // [spec] 125 mm cranks
+	const double PedalX = 0.126;          // [toon] inner side of the pedal, clears the legs
+	const double PedalW = 0.150;          // [toon] along the axle, at the widest (in the middle)
+	const double PedalEndW = 0.116;       // [toon] same, at the front and back edges
+	const double PedalL = 0.105;          // [toon] front to back
+	const double PedalT = 0.024;          // [toon] thickness
+	const double PedalAngle = 51;         // degrees forward of straight down
 
 	private double _wheelAngle;           // radians rolled forward
 
-	// Every part is described relative to its pivot: the axle, or the crank's hole for the pedals.
-	// The cranks are fixed to the hub (no chain, no freewheel), so they are part of the wheel.
-	// The pedals hang from the cranks but spin freely, so each one is its own part.
+	// Every part is described relative to its pivot: the axle, or the pedal's own center line.
+	// The pedals circle the axle with the wheel (no chain, no freewheel) but stay level,
+	// so each one is its own part.
 	protected override IEnumerable<Part> Parts() =>
 	[
 		new("frame", Union(Fork(), SeatPost(), Saddle()), Pivot: At(0, 0, WheelR)),
-		new("wheel", Union(Wheel(), Hub(), Disc(), CrankArm(-1), CrankArm(+1)), Pivot: At(0, 0, WheelR)),
-		new("pedal_left", Pedal(-1), Pivot: CrankEnd(-1), Parent: "wheel"),
-		new("pedal_right", Pedal(+1), Pivot: CrankEnd(+1), Parent: "wheel"),
+		new("wheel", Union(Wheel(), Hub(), Disc()), Pivot: At(0, 0, WheelR)),
+		new("pedal_left", Pedal(-1), Pivot: PedalPivot(-1), Parent: "wheel"),
+		new("pedal_right", Pedal(+1), Pivot: PedalPivot(+1), Parent: "wheel"),
 	];
 
 	/// <summary>Tip the frame over the axle (radians, forward > 0). The wheel stays where it is.</summary>
@@ -111,31 +116,19 @@ public partial class Unicycle : ShapeModel
 
 	static Shape Wheel()
 	{
-		const double tube = (WheelR - BeadR) / 2;
 		return Union(
-			Torus(BeadR + tube, tube).Scale(1, 1, TireW / 2 / tube).Rotate(0, 90, 0).Color("#222222"),
-			(OnAxle(0, RimW, RimR) - OnAxle(0, 2 * RimW, RimR - RimDepth)).Color(Paint),
-			// Spokes alternate between the two hub flanges and meet in the middle of the rim
-			For(0, Spokes - 1, i =>
-				Tube(At(i % 2 == 0 ? FlangeRightX : FlangeLeftX, 0, 0.02), At(0, 0, RimR - RimDepth / 2), 0.0012, 0.0012, fn: 4)
-					.Rotate(i * 360.0 / Spokes, 0, 0)).Color("#303030"));
+			Torus(TireCenter, TireR).Rotate(0, 90, 0).Color("#222222"),
+			(OnAxle(0, RimW, RimR) - OnAxle(0, 2 * RimW, RimR - RimDepth)).Metal(Steel));
 	}
 
 	static Shape Hub() => Union(
+		OnAxle(0, 2 * BearingX - 0.032, 0.018).Color(HubRed),
 		Union(
-			OnAxle(0, 0.076, 0.018),
-			OnAxle(FlangeRightX, 0.004, 0.030),
-			OnAxle(FlangeLeftX, 0.004, 0.030)).Color(HubRed),
-		Union(
-			OnAxle(0, 2 * CrankX, SpindleR),
+			OnAxle(0, SpindleL, SpindleR),
 			OnAxle(BearingX, BearingW, BearingR),
 			OnAxle(-BearingX, BearingW, BearingR)).Color(Steel));
 
-	/// <summary>Two-piece brake disc: steel rotor on a red carrier.</summary>
-	static Shape Disc() => Union(
-		(OnAxle(RotorX, 0.002, RotorR) - OnAxle(RotorX, 0.01, RotorR - 0.022)).Color("#c8c8c8"),
-		OnAxle(RotorX, 0.004, RotorR - 0.020).Color(HubRed));
-
+	static Shape Disc() => OnAxle(0, DiscT, DiscR).Metal("#c8c8c8");
 	// ------------------------------------------------------------------ frame
 
 	static Shape Fork() => Union(
@@ -143,10 +136,10 @@ public partial class Unicycle : ShapeModel
 		Leg(+1),
 		// Unicrown: the legs arch over the tire and meet at the seat tube
 		(Torus(LegX, LegR).Rotate(90, 0, 0)
-			& Cube(0.2, 0.1, 0.1, center: true).Translate(0, 0, 0.05)).Translate(0, 0, ArchH),
+			& Cube(0.3, 0.1, 0.2, center: true).Translate(0, 0, 0.1)).Translate(0, 0, ArchH),
 		// Seat tube, thicker at the bottom
 		Cylinder(h: SeatTubeTop - CrownH, r: SeatTubeR).Translate(0, 0, CrownH),
-		Cylinder(h: 0.097, r: SeatTubeR + 0.0015).Translate(0, 0, CrownH),
+		Cylinder(h: 0.097, r: SeatTubeR + 0.004).Translate(0, 0, CrownH),
 		BearingHousing(-1),
 		BearingHousing(+1)
 	).Color(Paint);
@@ -154,7 +147,7 @@ public partial class Unicycle : ShapeModel
 	static Shape Leg(int side)
 	{
 		var tip = At(side * BearingX, 0, 0.022);
-		var knee = At(side * 0.059, 0, 0.188);   // [photo] thinner and closer to the wheel below this point
+		var knee = At(side * KneeX, 0, KneeH);
 		var top = At(side * LegX, 0, ArchH);
 		return Union(
 			Tube(tip, knee, LegTipR, LegR),
@@ -164,66 +157,86 @@ public partial class Unicycle : ShapeModel
 
 	static Shape BearingHousing(int side) => Difference(
 		Union(
-			OnAxle(side * BearingX, 0.016, BearingR + 0.005),
-			Cube(0.016, 0.074, 0.018, center: true).Translate(side * BearingX, 0, 0)),   // bolt ears
-		OnAxle(side * BearingX, 0.03, BearingR));
+			OnAxle(side * BearingX, 0.026, BearingR + 0.009),
+			Cube(0.026, 0.084, 0.024, center: true).Translate(side * BearingX, 0, 0)),   // bolt ears
+		OnAxle(side * BearingX, 0.04, BearingR));
 
 	static Shape SeatPost() => Union(
-		Cylinder(h: PostTop - SeatTubeTop + 0.05, r: PostR).Translate(0, 0, SeatTubeTop - 0.05),
-		Cylinder(h: 0.022, r: SeatTubeR + 0.004, center: true).Translate(0, 0, SeatTubeTop - 0.008)   // clamp
-	).Color(Paint);
+		Cylinder(h: PostTop - SeatTubeTop + 0.05, r: PostR).Translate(0, 0, SeatTubeTop - 0.05).Metal(Steel),
+		Cylinder(h: 0.030, r: SeatTubeR + 0.007, center: true).Translate(0, 0, SeatTubeTop - 0.008).Color(ClampGreen));
 
-	/// <summary>Saddle: a row of overlapping ellipsoids along a curve that dips over the seat post.</summary>
-	static Shape Saddle()
+	const double SaddleRear = -0.115, SaddleFront = 0.175;   // [photo] centers of the end ellipsoids, 370 mm overall
+
+	static Shape Saddle() => Union(SaddlePad(), SaddleHandle(), SaddleBumper());
+
+	/// <summary>Pad: a row of overlapping ellipsoids along a curve that dips over the seat post.</summary>
+	static Shape SaddlePad()
 	{
-		const double rear = -0.155, front = 0.215;   // [photo] 370 mm long
-		const int last = 24;
+		const int last = 40;   // fewer show ridges
 		return For(0, last, i =>
 		{
 			double t = (double)i / last;
-			double y = Lerp(rear + 0.04, front - 0.04, t);
-			double bend = y > 0 ? 3.0 : 1.8;
-			double rise = bend * y * y;
-			double slope = Math.Atan(2 * bend * y) * 180 / Math.PI;   // follow the curve, or ridges show
-			double halfWidth = Lerp(0.070, 0.045, t);   // [est] 140 mm at the back, 90 mm at the front
-			double halfHeight = Lerp(0.030, 0.024, t);
-			return Sphere(1, fn: 32).Scale(halfWidth, 0.045, halfHeight).Rotate(slope, 0, 0)
-				.Translate(0, y, PostTop + 0.022 + rise);
+			double halfWidth = Lerp(0.078, 0.052, t);   // [toon] 156 mm at the back, 104 mm at the front
+			double halfHeight = Lerp(0.046, 0.037, t);  // [toon] 92 mm thick at the back, 74 mm at the front
+			return OnSaddle(Lerp(SaddleRear, SaddleFront, t), Sphere(1, fn: 32).Scale(halfWidth, 0.045, halfHeight));
 		}).Color(Black);
 	}
 
-	// ------------------------------------------------------------------ drive
-
-	static double AngleOf(int side) => side < 0 ? CrankAngle : CrankAngle + 180;
-
-	/// <summary>Where the pedal attaches (side = -1 left / +1 right).</summary>
-	static Vector3 CrankEnd(int side)
+	/// <summary>Place a shape on the saddle's curve: its Y follows the curve forward, its Z points out of the top.</summary>
+	static Shape OnSaddle(double y, Shape shape)
 	{
-		double a = AngleOf(side) * Math.PI / 180;
-		return At(side * CrankX, CrankL * Math.Sin(a), -CrankL * Math.Cos(a));
+		double bend = y > 0 ? 3.0 : 1.8;
+		double slope = Math.Atan(2 * bend * y) * 180 / Math.PI;
+		return shape.Rotate(slope, 0, 0).Translate(0, y, PostTop + 0.034 + bend * y * y);
 	}
 
-	static Shape CrankArm(int side)
+	/// <summary>[toon] Grab handle: a solid cap over the nose. The fingers curl into the groove below.</summary>
+	static Shape SaddleHandle()
 	{
-		const double width = 0.028;
-		var arm = Union(
-			OnAxle(0, CrankT, 0.020),                                                         // around the spindle
-			Cube(CrankT, width, CrankOuterHole, center: true).Translate(0, 0, -CrankOuterHole / 2),
-			OnAxle(0, CrankT, width / 2).Translate(0, 0, -CrankOuterHole));                   // rounded end
-		return Union(
-			(arm - OnAxle(0, 0.05, 0.007).Translate(0, 0, -CrankOuterHole)).Color(Black),     // unused 145 mm hole
-			OnAxle(side * (CrankT / 2 + 0.001), 0.004, 0.012).Color(HubRed),                  // axle cap
-			OnAxle(side * -0.018, 0.020, 0.016).Color(Black)                                  // spacer to the bearing
-		).Rotate(AngleOf(side), 0, 0).Translate(side * CrankX, 0, 0);
+		var cap = Sphere(1).Scale(0.064, 0.086, 0.045).Translate(0, 0.020, 0)
+			- Cube(0.2, 0.2, 0.2, center: true).Translate(0, -0.120, 0);   // straight edge against the pad
+		return OnSaddle(SaddleFront, cap).Color(Accent);
+	}
+	/// <summary>[toon] Bumper: a crescent around the lower back edge, for when the unicycle falls.</summary>
+	static Shape SaddleBumper()
+	{
+		const double r = 0.060, tube = 0.018, endAngle = 18;   // the ends reach this far forward, in degrees
+		double x = r * Math.Cos(endAngle * Math.PI / 180), y = r * Math.Sin(endAngle * Math.PI / 180);
+		return OnSaddle(SaddleRear, Union(
+			Torus(r, tube) - Cube(0.2, 0.2, 0.1, center: true).Translate(0, y + 0.1, 0),
+			Sphere(tube).Translate(x, y, 0),
+			Sphere(tube).Translate(-x, y, 0)).Scale(1.19, 0.80, 1.2).Translate(0, 0, -0.015)).Color(Accent);
+	}
+	// ------------------------------------------------------------------ pedals
+
+	/// <summary>Center line of a pedal (side = -1 left / +1 right). They are half a turn apart.</summary>
+	static Vector3 PedalPivot(int side)
+	{
+		double a = (side < 0 ? PedalAngle : PedalAngle + 180) * Math.PI / 180;
+		return At(side * PedalX, PedalOrbit * Math.Sin(a), -PedalOrbit * Math.Cos(a));
 	}
 
-	/// <summary>Pedal, relative to its hole in the crank.</summary>
+	/// <summary>Platform pedal: a flat hexagonal frame, with an opening on each side of the bar that holds the axle.</summary>
 	static Shape Pedal(int side)
 	{
-		const double inner = CrankT / 2 + 0.008;
+		const double rail = 0.013, bar = 0.012;   // front and back rails, half of the center bar
+		const double end = PedalL / 2;
+
+		// Half of the outline's width, y away from the axle line
+		static double HalfWidth(double y) => Lerp(PedalW, PedalEndW, y / end) / 2;
+
+		var outline = LinearExtrude(PedalT, center: true, points:
+		[
+			(HalfWidth(0), 0), (HalfWidth(end), end), (-HalfWidth(end), end),
+			(-HalfWidth(0), 0), (-HalfWidth(end), -end), (HalfWidth(end), -end),
+		]);
+		double near = HalfWidth(bar) - 0.016, far = HalfWidth(end - rail) - 0.016;
+		var opening = LinearExtrude(2 * PedalT, center: true, points:
+			[(near, bar), (far, end - rail), (-far, end - rail), (-near, bar)]);
+
 		return Union(
-			Cylinder(h: inner + 0.01, r: 0.006).Rotate(0, 90 * side, 0).Color(Steel),         // spindle, outward
-			Cube(PedalSize, PedalSize, 0.020, center: true)
-				.Translate(side * (inner + PedalSize / 2), 0, 0).Color("#333333"));
+			outline - opening - opening.Rotate(0, 0, 180),
+			OnAxle(0, PedalW - 0.012, 0.016)   // axle barrel, a bit thicker than the frame
+		).Translate(side * PedalW / 2, 0, 0).Color("#333333");
 	}
 }

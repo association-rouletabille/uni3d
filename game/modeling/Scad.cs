@@ -31,6 +31,10 @@ public static class Scad
     /// <summary>Torus around the Z axis: R = center of the tube to the axis, r = tube radius.</summary>
     public static Shape Torus(double R, double r, int fn = 0) => new TorusShape(R, r, fn);
 
+    /// <summary>linear_extrude(height, center) polygon(points): a flat outline in XY, thickened along Z.</summary>
+    public static Shape LinearExtrude(double height, (double X, double Y)[] points, bool center = false) =>
+        new ExtrudedPolygon(points.Select(p => new Vector2((float)p.X, (float)p.Y)).ToArray(), height, center);
+
     // --- Booleans ---
 
     public static Shape Union(params Shape[] shapes) => Flatten(BooleanOp.Union, shapes);
@@ -61,6 +65,15 @@ public static class Scad
         SpecularMode = BaseMaterial3D.SpecularModeEnum.Toon,
         RimEnabled = true,
         Rim = 0.3f,
+    };
+
+    /// <summary>Metal: the color mixed with a reflection of the sky.</summary>
+    public static Material MetalMaterial(Color color) => new StandardMaterial3D
+    {
+        AlbedoColor = color,
+        Metallic = 0.5f,   // higher values turn nearly black when reflecting the dark lower half of the sky
+        Roughness = 0.3f,
+        SpecularMode = BaseMaterial3D.SpecularModeEnum.Toon,
     };
 
     // a + b + c builds one union with three children instead of nested unions.

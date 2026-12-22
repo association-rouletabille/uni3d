@@ -69,8 +69,10 @@ public partial class FigureEight : Node3D
         double lean = LeanAmount * Math.Atan(Speed * Speed * curvature / Gravity);
 
         // Path y points away from the camera, which is Godot's -Z. The unicycle's origin is where
-        // the tire touches the ground, so leaning pivots around that point.
-        _unicycle.Position = new Vector3((float)x, 0, (float)-y);
+        // the tire touches the ground, so leaning pivots around that point. The tire is round:
+        // without raising it a little, its side would sink into the ground.
+        double rise = Unicycle.TireR * (1 - Math.Cos(lean));
+        _unicycle.Position = new Vector3((float)x, (float)rise, (float)-y);
         _unicycle.Rotation = new Vector3(0, (float)Math.Atan2(-dx, dy), (float)lean);
         _unicycle.Pitch(Mathf.DegToRad(ForwardLean * Speed));
     }

@@ -186,3 +186,10 @@ Notes:
 | Hub | 100 mm bearing spacing, 42 x 24 x 12 mm bearings, 36 holes | [unicycle.kr](https://unicycle.kr/product/qx-q-axle-unicycle-hub-100mm-36holes/1326/) (not confirmed by QU-AX) |
 | Seat tube length, leg taper, crank offset, disc side | about 190 mm, 30 → 22 mm, 86 mm, inboard left | measured on the product photos |
 | Tire outer diameter, saddle, pedal, crank thickness, hub flanges | 740 mm, 370 x 140 mm, 100 mm, 18 mm, 60 mm | estimates: **measure on a real one** |
+
+The model departs from these on purpose, to look toon-ish: no spokes or cranks (the pedals still circle at 125 mm),
+a solid 190 mm disc centered on the hub, a 130 mm wide donut tire with a wider fork and hub to clear it,
+thicker frame tubes and saddle, a yellow saddle handle and bumper, a green seat clamp and a metal seat post.
+Handle and bumper shapes: [QU-AX handles and bumpers](https://qu-ax.de/en/?p=3055),
+[Kris Holm Street saddle](https://unicycle.com/kris-holm-street-saddle),
+[Nimbus Stadium saddle](https://unicycle.com/nimbus-stadium-saddle-black).

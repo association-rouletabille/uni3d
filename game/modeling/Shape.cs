@@ -36,6 +36,9 @@ public abstract record Shape
 
     public Shape Color(string htmlColor) => Color(new Color(htmlColor));
 
+    /// <summary>Like <see cref="Color(string)"/>, but shiny metal that reflects the sky.</summary>
+    public Shape Metal(string htmlColor) => new Colored(this, new Color(htmlColor), Metallic: true);
+
     public Shape Transformed(Transform3D t) => this switch
     {
         // Collapse nested transforms into one node.
@@ -157,6 +160,19 @@ public sealed record TorusShape(double R, double Tube, int Fn) : Shape
     }
 }
 
+public sealed record ExtrudedPolygon(Vector2[] Points, double Height, bool Center) : Shape
+{
+    public override CsgShape3D ToNode(BuildContext ctx) => new CsgPolygon3D
+    {
+        Name = "linear_extrude",
+        Polygon = Points,
+        Depth = (float)Height,
+        Material = ctx.Material,
+        // Godot extrudes towards -Z, OpenSCAD towards +Z.
+        Position = new Vector3(0, 0, Center ? (float)Height / 2 : (float)Height),
+    };
+}
+
 // ---------------------------------------------------------------- modifiers
 
 public sealed record TransformedShape(Shape Child, Transform3D Transform) : Shape
@@ -169,10 +185,10 @@ public sealed record TransformedShape(Shape Child, Transform3D Transform) : Shap
     }
 }
 
-public sealed record Colored(Shape Child, Color Value) : Shape
+public sealed record Colored(Shape Child, Color Value, bool Metallic = false) : Shape
 {
     public override CsgShape3D ToNode(BuildContext ctx) =>
-        Child.ToNode(ctx with { Material = Scad.ToonMaterial(Value) });
+        Child.ToNode(ctx with { Material = Metallic ? Scad.MetalMaterial(Value) : Scad.ToonMaterial(Value) });
 }
 
 // ---------------------------------------------------------------- booleans
