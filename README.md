@@ -109,11 +109,15 @@ the download link in its summary (you must be signed in to GitHub, and the link 
 
 When upgrading Godot, change the version in `build.yml`, `build.ps1`, `game/Uni3D.csproj` and this file.
 
+Every month, Dependabot (`.github/dependabot.yml`) opens pull requests for new .NET 10 SDKs, which bring the
+matching runtime, and for new versions of the GitHub actions. After merging an SDK update, install that SDK
+locally too: `global.json` sets the minimum version. Dependabot does not update Godot or move to .NET 11.
+
 ## Layout
 
 ```
 uni3d/
-├── .github/workflows/     builds the game on GitHub
+├── .github/               GitHub build workflow and Dependabot updates
 ├── build.ps1              exports the game to build/
 ├── game/                  Godot project (res://)
 │   ├── project.godot

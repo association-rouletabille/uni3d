@@ -1,0 +1,34 @@
+# Dependabot opens a pull request when one of these has an update.
+# https://docs.github.com/code-security/dependabot/working-with-dependabot/dependabot-options-reference
+version: 2
+
+updates:
+  # The .NET SDK in global.json. Each SDK brings the matching .NET runtime.
+  - package-ecosystem: dotnet-sdk
+    directory: /
+    schedule:
+      interval: monthly
+    # Skip versions released less than 14 days ago
+    cooldown:
+      default-days: 14
+    commit-message:
+      prefix: chore
+    ignore:
+      # Changing the major .NET version goes with a Godot upgrade: do it by hand.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  # The actions used in .github/workflows/
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    # Skip versions released less than 14 days ago
+    cooldown:
+      default-days: 14
+    commit-message:
+      prefix: chore
+    groups:
+      # One pull request for all of them
+      actions:
+        patterns: ["*"]
