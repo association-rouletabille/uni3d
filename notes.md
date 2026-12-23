@@ -100,7 +100,7 @@ Notes:
   so they can be declared in the same text file.
 - Godot's `.tscn` / `.tres` files are already text and diffable, just less readable;
   keep scenes small and prefer exported properties with readable values.
-- This could make Blender (and Git LFS) unnecessary.
+- This could make Blender unnecessary.
 
 ---
 
@@ -150,14 +150,14 @@ Notes:
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-23 | No large binary files in the repo, 3D models included | Models are C# code, textures and audio are procedural |
 | 2026-12-23 | Only the wheel and frame squash; the saddle and pedals keep their shape and follow | Contrast between rubbery and solid; they float, so no joint gives it away |
 | 2026-12-23 | Tricks are written curves (from the 2D animations of rouletabille.fr), only the saddle is on springs: soft when the frame tips (1.8 Hz), stiff for hops (9 Hz) | Exact timing, crank position and joins with the ride |
 | 2026-12-21 | **Trying:** C# models with an OpenSCAD-style API (`game/modeling/`), Godot CSG nodes compute the booleans | Text-only, readable, no parser; smooth SDF blends to add later |
 | 2026-12-21 | Godot 4.8 .NET build, .NET 10 (GodotSharp 4.8 requires net10.0) | C# for modeling and synth DSP |
 | 2026-12-21 | Godot 4.4+, Jolt Physics, Forward+ | Stable 3D physics; Jolt is built in since 4.4 |
 | 2026-12-21 | All textures procedural, all audio synthesized | Project identity; tiny repo |
-| 2026-12-21 | Git LFS only for 3D models; audio renders ignored | No other binaries expected |
-| 2026-12-21 | GitHub LFS quota: 10 GB storage + 10 GB bandwidth/month (free plan) | Ample for ~1–5 MB `.blend` files; if CI is added, cache LFS or skip LFS checkout |
+| 2026-12-21 | Audio renders ignored | Music is generated, never stored |
 | 2026-12-21 | Collision shapes stay rigid; only visuals deform | Scaling physics bodies breaks the simulation |
 
 ---

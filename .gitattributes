@@ -10,8 +10,3 @@
 *.import   text eol=lf
 *.uid      text eol=lf
 *.svg      text eol=lf
-
-# 3D models -> Git LFS (the only binaries expected: textures and audio are procedural)
-*.blend filter=lfs diff=lfs merge=lfs -text
-*.glb   filter=lfs diff=lfs merge=lfs -text
-*.fbx   filter=lfs diff=lfs merge=lfs -text

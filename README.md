@@ -5,7 +5,7 @@ A 3D physics game starring a toon-ish unicycle, made with Godot 4.
 Ground rules:
 - **All textures are procedural.** They come from shaders, `NoiseTexture2D`, `GradientTexture`, or code. Don't commit bitmap textures.
 - **All music and sound is procedural / FM-synthesized** at runtime. Don't commit audio files.
-- Only 3D models (`.blend`, `.glb`) are binary. They're stored with Git LFS.
+- **All 3D models are C# code.** Don't commit mesh files (`.blend`, `.glb`, `.fbx`) or any other large binary file.
 
 ## Requirements
 
@@ -123,21 +123,19 @@ locally too: `global.json` sets the minimum version. Dependabot does not update 
 uni3d/
 ├── .github/               GitHub build workflow and Dependabot updates
 ├── build.ps1              exports the game to build/
-├── game/                  Godot project (res://)
-│   ├── project.godot
-│   ├── Uni3D.csproj, .sln  C# project (the .sln is required to export)
-│   ├── export_presets.cfg Windows export settings
-│   ├── modeling/          OpenSCAD-style C# modeling library (Scad, Shape, ShapeModel)
-│   ├── scenes/            .tscn scenes, with their scripts alongside
-│   │   ├── main.tscn      entry scene
-│   │   ├── ui/            2D overlays (build version and FPS, loaded in every scene)
-│   │   └── unicycle/      the main character (Unicycle.cs = the model)
-│   ├── shaders/           toon shading, outlines, procedural texture shaders
-│   ├── materials/         .tres materials and procedural texture resources
-│   ├── audio/             FM synth and procedural music code
-│   ├── scripts/           shared scripts and autoloads
-│   └── models/            .blend / .glb meshes (Git LFS)
-└── source_art/            working files Godot shouldn't import (Git LFS)
+└── game/                  Godot project (res://)
+    ├── project.godot
+    ├── Uni3D.csproj, .sln  C# project (the .sln is required to export)
+    ├── export_presets.cfg Windows export settings
+    ├── modeling/          OpenSCAD-style C# modeling library (Scad, Shape, ShapeModel)
+    ├── scenes/            .tscn scenes, with their scripts alongside
+    │   ├── main.tscn      entry scene
+    │   ├── ui/            2D overlays (build version and FPS, loaded in every scene)
+    │   └── unicycle/      the main character (Unicycle.cs = the model)
+    ├── shaders/           toon shading, outlines, procedural texture shaders
+    ├── materials/         .tres materials and procedural texture resources
+    ├── audio/             FM synth and procedural music code
+    └── scripts/           shared scripts and autoloads
 ```
 
 ## Conventions
