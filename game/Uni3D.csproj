@@ -17,6 +17,9 @@
 
   <!-- Release exports only: compile to machine code. The editor, F5 and debug exports use regular .NET. -->
   <PropertyGroup Condition="'$(Configuration)' == 'ExportRelease'">
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- GodotSharp itself triggers these two trim/AOT summary warnings, which can't be fixed from here. -->
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);IL2104;IL3053</WarningsNotAsErrors>
     <PublishAot>true</PublishAot>
     <!-- The symbols (about 50 MB) stay in game/.godot/mono/temp and out of the exported game. -->
     <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>

@@ -1,5 +1,3 @@
-using System;
-
 namespace Uni3D;
 
 /// <summary>

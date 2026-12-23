@@ -20,12 +20,12 @@ namespace Uni3D;
 public sealed class Idle(double speed, double ridingPitch, double travel, double lean, double pitch, int roundTrips, double swingTime) : Trick
 {
     /// <summary>The wheel goes less far backward than forward, so it doesn't look like a metronome.</summary>
-    private const double BackwardFactor = 0.8;
+    private const double _backwardFactor = 0.8;
 
-    private readonly double _back = -BackwardFactor * travel;
+    private readonly double _back = -_backwardFactor * travel;
     private readonly int _swings = 2 * roundTrips - 1;
     private readonly double _entryTime = JoinTime(travel, speed, swingTime);
-    private readonly double _exitTime = JoinTime(BackwardFactor * travel, speed, swingTime);
+    private readonly double _exitTime = JoinTime(_backwardFactor * travel, speed, swingTime);
 
     public override double Duration => _entryTime + _swings * swingTime + _exitTime;
 

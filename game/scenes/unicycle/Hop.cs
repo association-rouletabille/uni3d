@@ -12,10 +12,10 @@ namespace Uni3D;
 /// </summary>
 public sealed class Hop : Trick
 {
-    private const double Gravity = 38;        // m/s², about 4 g: snappy, as in the 2D animation
-    private const double MaxBrakeTime = 0.6;  // seconds, for very slow rides
-    private const double BrakeTip = 5 * Math.PI / 180;   // the frame tips back this much more while braking
-    private const double StartTip = 4 * Math.PI / 180;    // and forward while speeding up
+    private const double _gravity = 38;        // m/s², about 4 g: snappy, as in the 2D animation
+    private const double _maxBrakeTime = 0.6;  // seconds, for very slow rides
+    private const double _brakeTip = 5 * Math.PI / 180;   // the frame tips back this much more while braking
+    private const double _startTip = 4 * Math.PI / 180;    // and forward while speeding up
 
     private readonly record struct Jump(double Start, double End, double Height);
 
@@ -36,7 +36,7 @@ public sealed class Hop : Trick
     {
         (_speed, _ridingPitch, _brakeDistance, _pitch, _squash) = (speed, ridingPitch, brakeDistance, pitch, squash);
         // Twice the time it takes at full speed: a constant deceleration.
-        _brakeTime = Math.Min(2 * brakeDistance / speed, MaxBrakeTime);
+        _brakeTime = Math.Min(2 * brakeDistance / speed, _maxBrakeTime);
 
         // Crouch, small hop, small hop, deeper crouch, big hop, impact. Times are seconds after the last landing.
         double time = 0;
@@ -59,18 +59,21 @@ public sealed class Hop : Trick
         if (time < _brakeTime)
         {
             double u = time / _brakeTime, eased = Ease(u);
-            return new TrickPose(Mix(_ridingPitch, _pitch, eased) - BrakeTip * Bump(u), 1 - eased,
+            return new TrickPose(Mix(_ridingPitch, _pitch, eased) - _brakeTip * Bump(u), 1 - eased,
                 Travel: Brake(u, _brakeDistance, _speed, _brakeTime));
         }
         time -= _brakeTime;
 
         if (time < _hopTime)
+        {
             return new TrickPose(_pitch, 0, Travel: _brakeDistance, Lift: LiftAt(time), Stretch: StretchAt(time));
+        }
+
         time -= _hopTime;
 
         {
             double u = Math.Min(time / _brakeTime, 1), eased = Ease(u);
-            return new TrickPose(Mix(_pitch, _ridingPitch, eased) + StartTip * Bump(u), eased,
+            return new TrickPose(Mix(_pitch, _ridingPitch, eased) + _startTip * Bump(u), eased,
                 Travel: 2 * _brakeDistance - Brake(1 - u, _brakeDistance, _speed, _brakeTime));
         }
     }
@@ -80,7 +83,7 @@ public sealed class Hop : Trick
     /// <summary>Returns the landing time.</summary>
     private double JumpAt(double start, double height, double takeoffStretch)
     {
-        double air = 2 * Math.Sqrt(2 * height / Gravity);
+        double air = 2 * Math.Sqrt(2 * height / _gravity);
         double end = start + air;
         _jumps.Add(new Jump(start, end, height));
         Squash(start + 0.18 * air, takeoffStretch);
@@ -92,9 +95,13 @@ public sealed class Hop : Trick
 
     private double LiftAt(double time)
     {
-        foreach (var jump in _jumps)
+        foreach (Jump jump in _jumps)
         {
-            if (time <= jump.Start || time >= jump.End) continue;
+            if (time <= jump.Start || time >= jump.End)
+            {
+                continue;
+            }
+
             double u = 2 * (time - jump.Start) / (jump.End - jump.Start) - 1;   // -1 = takeoff, 0 = top, 1 = landing
             return jump.Height * (1 - u * u);
         }
@@ -104,8 +111,13 @@ public sealed class Hop : Trick
     private double StretchAt(double time)
     {
         int next = _stretch.FindIndex(key => key.Time > time);
-        if (next < 0) return 1;
-        var (from, to) = (_stretch[next - 1], _stretch[next]);
+        if (next < 0)
+        {
+            return 1;
+        }
+
+        (double Time, double Stretch) from = _stretch[next - 1];
+        (double Time, double Stretch) to = _stretch[next];
         double stretch = Mix(from.Stretch, to.Stretch, Ease((time - from.Time) / (to.Time - from.Time)));
         return Math.Max(0.4, 1 + _squash * (stretch - 1));
     }

@@ -72,7 +72,7 @@ public partial class Rider : Node3D
     [Export(PropertyHint.Range, "0.1,1,0.05")]
     public float HopBrakeDistance { get; set; } = 0.35f;
 
-    private const double Gravity = 9.81;
+    private const double _gravity = 9.81;
 
     private readonly FigureEight _path = new();
     private Unicycle _unicycle = null!;
@@ -94,7 +94,9 @@ public partial class Rider : Node3D
     {
         // Ignored during a trick. While waiting for the cranks, the last key wins.
         if (_trick == null && @event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.I or Key.H } key)
+        {
             _requested = key.Keycode;
+        }
     }
 
     public override void _Process(double delta)
@@ -102,11 +104,19 @@ public partial class Rider : Node3D
         // Riding and tricks hand over in the middle of a frame: each one gets its share of the time.
         double left = delta;
         if (_trick == null)
+        {
             left = Ride(left);
+        }
+
         if (_trick != null)
+        {
             left = Perform(left);
+        }
+
         if (left > 0)
+        {
             Ride(left);
+        }
 
         _unicycle.Pose(delta);
     }
@@ -156,7 +166,7 @@ public partial class Rider : Node3D
     private double Perform(double seconds)
     {
         _trickTime += seconds;
-        var pose = _trick!.At(_trickTime);
+        TrickPose pose = _trick!.At(_trickTime);
         double travel = pose.Travel - _trickPose.Travel;
         _path.Advance(travel);
         _unicycle.Roll(travel + pose.Offset - _trickPose.Offset);
@@ -164,7 +174,11 @@ public partial class Rider : Node3D
         Place(pose);
 
         double left = _trickTime - _trick.Duration;
-        if (left < 0) return 0;
+        if (left < 0)
+        {
+            return 0;
+        }
+
         _trick = null;
         return left;
     }
@@ -184,14 +198,14 @@ public partial class Rider : Node3D
     private void Place(TrickPose pose)
     {
         // Balanced turn (LeanAmount = 1): gravity and centrifugal force line up with the frame.
-        double lean = pose.Riding * LeanAmount * Math.Atan(Speed * Speed * _path.Curvature / Gravity);
+        double lean = pose.Riding * LeanAmount * Math.Atan(Speed * Speed * _path.Curvature / _gravity);
 
         // The unicycle's origin is where the tire touches the ground, so leaning pivots around that
         // point. The tire is round: without raising it a little, its side would sink into the ground.
         double rise = Unicycle.TireR * (1 - Math.Cos(lean));
 
         double heading = _path.Heading;
-        var forward = new Vector3(-(float)Math.Sin(heading), 0, -(float)Math.Cos(heading));
+        Vector3 forward = new(-(float)Math.Sin(heading), 0, -(float)Math.Cos(heading));
         _unicycle.Position = _path.Position + forward * (float)pose.Offset + Vector3.Up * (float)(rise + pose.Lift);
         _unicycle.Rotation = new Vector3(0, (float)heading, (float)lean);
         _unicycle.Pitch = pose.Pitch;

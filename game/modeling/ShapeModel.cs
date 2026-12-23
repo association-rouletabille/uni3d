@@ -18,7 +18,7 @@ public sealed record Part(string Name, Shape Shape, Vector3 Pivot = default, str
 [Tool]
 public partial class ShapeModel : Node3D
 {
-    private const string GeneratedName = "_generated";
+    private const string _generatedName = "_generated";
 
     private int _segments = 64;
     private float _unitScale = 1f;
@@ -53,7 +53,9 @@ public partial class ShapeModel : Node3D
     protected virtual IEnumerable<Part> Parts()
     {
         if (Build() is { } shape)
+        {
             yield return new Part("body", shape);
+        }
     }
 
     /// <summary>
@@ -66,7 +68,7 @@ public partial class ShapeModel : Node3D
 
     public void Rebuild()
     {
-        var old = GetNodeOrNull(GeneratedName);
+        Node old = GetNodeOrNull(_generatedName);
         if (old != null)
         {
             RemoveChild(old);
@@ -75,14 +77,14 @@ public partial class ShapeModel : Node3D
         _parts.Clear();
 
         // No Owner is set: the generated nodes are not written into the scene file.
-        var root = new Node3D { Name = GeneratedName, Scale = Vector3.One * UnitScale };
-        var zUpToYUp = new Basis(Vector3.Right, -Mathf.Pi / 2);
-        var context = new BuildContext(Segments, Scad.ToonMaterial(DefaultColor));
+        Node3D root = new() { Name = _generatedName, Scale = Vector3.One * UnitScale };
+        Basis zUpToYUp = new(Vector3.Right, -Mathf.Pi / 2);
+        BuildContext context = new(Segments, Scad.ToonMaterial(DefaultColor));
 
-        foreach (var part in Parts())
+        foreach (Part part in Parts())
         {
-            var pivot = new Node3D { Name = part.Name, Position = zUpToYUp * part.Pivot };
-            var csg = new CsgCombiner3D { Name = "csg", UseCollision = UseCollision, Basis = zUpToYUp };
+            Node3D pivot = new() { Name = part.Name, Position = zUpToYUp * part.Pivot };
+            CsgCombiner3D csg = new() { Name = "csg", UseCollision = UseCollision, Basis = zUpToYUp };
             csg.AddChild(part.Shape.ToNode(context));
             pivot.AddChild(csg);
 
@@ -95,6 +97,8 @@ public partial class ShapeModel : Node3D
     private void RebuildIfReady()
     {
         if (IsNodeReady())
+        {
             Rebuild();
+        }
     }
 }

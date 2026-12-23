@@ -99,12 +99,12 @@ public sealed record SphereShape(double R, int Fn) : Shape
 public sealed record CylinderShape(double H, double R1, double R2, bool Center, int Fn) : Shape
 {
     // Godot cylinders are centered on the Y axis; OpenSCAD cylinders stand on Z = 0 along Z.
-    private static readonly Basis YToZ = new(Vector3.Right, Mathf.Pi / 2);
+    private static readonly Basis _yToZ = new(Vector3.Right, Mathf.Pi / 2);
 
     public override CsgShape3D ToNode(BuildContext ctx)
     {
         int n = Fn > 0 ? Fn : ctx.Segments;
-        var origin = new Transform3D(YToZ, new Vector3(0, 0, Center ? 0 : (float)H / 2));
+        Transform3D origin = new(_yToZ, new Vector3(0, 0, Center ? 0 : (float)H / 2));
 
         if (Mathf.IsEqualApprox((float)R1, (float)R2) || R2 == 0)
         {
@@ -144,7 +144,7 @@ public sealed record CylinderShape(double H, double R1, double R2, bool Center, 
 public sealed record TorusShape(double R, double Tube, int Fn) : Shape
 {
     // Godot tori lie in the XZ plane around Y; OpenSCAD-style, ours lies in XY around Z.
-    private static readonly Basis YToZ = new(Vector3.Right, Mathf.Pi / 2);
+    private static readonly Basis _yToZ = new(Vector3.Right, Mathf.Pi / 2);
 
     public override CsgShape3D ToNode(BuildContext ctx)
     {
@@ -158,7 +158,7 @@ public sealed record TorusShape(double R, double Tube, int Fn) : Shape
             RingSides = Mathf.Max(n / 2, 16),
             SmoothFaces = true,
             Material = ctx.Material,
-            Basis = YToZ,
+            Basis = _yToZ,
         };
     }
 }
@@ -185,12 +185,12 @@ public sealed record LoftShape(IReadOnlyList<Vector3[]> Rings) : Shape
     public override CsgShape3D ToNode(BuildContext ctx)
     {
         int n = Rings[0].Length, lastRing = (Rings.Count - 1) * n;
-        var points = Rings.SelectMany(ring => ring).ToList();
+        List<Vector3> points = Rings.SelectMany(ring => ring).ToList();
         int start = points.Count, end = start + 1;   // centers of the two end caps
         points.Add(Center(Rings[0]));
         points.Add(Center(Rings[^1]));
 
-        var triangles = new List<int>();
+        List<int> triangles = [];
         for (int j = 0; j < n; j++)
         {
             int next = (j + 1) % n;
@@ -205,26 +205,31 @@ public sealed record LoftShape(IReadOnlyList<Vector3[]> Rings) : Shape
         // Godot's front faces are clockwise. The sign of the volume tells which way the rings were listed.
         float volume = 0;
         for (int i = 0; i < triangles.Count; i += 3)
+        {
             volume += points[triangles[i]].Dot(points[triangles[i + 1]].Cross(points[triangles[i + 2]]));
-        if (volume > 0)
-            triangles.Reverse();
+        }
 
-        var normals = new Vector3[points.Count];
+        if (volume > 0)
+        {
+            triangles.Reverse();
+        }
+
+        Vector3[] normals = new Vector3[points.Count];
         for (int i = 0; i < triangles.Count; i += 3)
         {
-            var (a, b, c) = (triangles[i], triangles[i + 1], triangles[i + 2]);
-            var normal = (points[c] - points[a]).Cross(points[b] - points[a]);
+            (int a, int b, int c) = (triangles[i], triangles[i + 1], triangles[i + 2]);
+            Vector3 normal = (points[c] - points[a]).Cross(points[b] - points[a]);
             normals[a] += normal;
             normals[b] += normal;
             normals[c] += normal;
         }
 
-        var arrays = new Godot.Collections.Array();
+        Godot.Collections.Array arrays = new();
         arrays.Resize((int)Mesh.ArrayType.Max);
         arrays[(int)Mesh.ArrayType.Vertex] = points.ToArray();
         arrays[(int)Mesh.ArrayType.Normal] = normals.Select(normal => normal.Normalized()).ToArray();
         arrays[(int)Mesh.ArrayType.Index] = triangles.ToArray();
-        var mesh = new ArrayMesh();
+        ArrayMesh mesh = new();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
         return new CsgMesh3D { Name = "loft", Mesh = mesh, Material = ctx.Material };
     }
@@ -238,7 +243,7 @@ public sealed record TransformedShape(Shape Child, Transform3D Transform) : Shap
 {
     public override CsgShape3D ToNode(BuildContext ctx)
     {
-        var node = Child.ToNode(ctx);
+        CsgShape3D node = Child.ToNode(ctx);
         node.Transform = Transform * node.Transform;
         return node;
     }
@@ -249,12 +254,15 @@ public enum Finish { Toon, Glossy, Metal }
 public sealed record Colored(Shape Child, Color Value, Finish Finish = Finish.Toon) : Shape
 {
     public override CsgShape3D ToNode(BuildContext ctx) =>
-        Child.ToNode(ctx with { Material = Finish switch
+        Child.ToNode(ctx with
         {
-            Finish.Metal => Scad.MetalMaterial(Value),
-            Finish.Glossy => Scad.GlossyMaterial(Value),
-            _ => Scad.ToonMaterial(Value),
-        } });
+            Material = Finish switch
+            {
+                Finish.Metal => Scad.MetalMaterial(Value),
+                Finish.Glossy => Scad.GlossyMaterial(Value),
+                _ => Scad.ToonMaterial(Value),
+            }
+        });
 }
 
 // ---------------------------------------------------------------- booleans
@@ -267,10 +275,10 @@ public sealed record BooleanShape(BooleanOp Op, IReadOnlyList<Shape> Children) :
     {
         // Godot applies each child's operation to the result of the children before it,
         // which matches OpenSCAD: first child, then union / minus / intersect the rest.
-        var combiner = new CsgCombiner3D { Name = Op.ToString().ToLowerInvariant() };
-        foreach (var (child, i) in Children.Select((c, i) => (c, i)))
+        CsgCombiner3D combiner = new() { Name = Op.ToString().ToLowerInvariant() };
+        foreach ((Shape child, int i) in Children.Select((c, i) => (c, i)))
         {
-            var node = child.ToNode(ctx);
+            CsgShape3D node = child.ToNode(ctx);
             node.Operation = i == 0 ? CsgShape3D.OperationEnum.Union : Op switch
             {
                 BooleanOp.Union => CsgShape3D.OperationEnum.Union,

@@ -100,6 +100,6 @@ public static class Scad
     };
 
     // a + b + c builds one union with three children instead of nested unions.
-    private static Shape Flatten(BooleanOp op, Shape[] shapes) => new BooleanShape(op,
+    private static BooleanShape Flatten(BooleanOp op, Shape[] shapes) => new(op,
         shapes.SelectMany(s => s is BooleanShape b && b.Op == op ? b.Children : new[] { s }).ToList());
 }
