@@ -1,7 +1,7 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://dpkwf5mpoicfq"]
 
 [ext_resource type="PackedScene" path="res://scenes/unicycle/unicycle.tscn" id="1"]
-[ext_resource type="Script" path="res://scenes/unicycle/FigureEight.cs" id="2"]
+[ext_resource type="Script" uid="uid://bfglh05k5aixi" path="res://scenes/unicycle/Rider.cs" id="2"]
 
 [sub_resource type="ProceduralSkyMaterial" id="sky_material"]
 
@@ -12,25 +12,26 @@ sky_material = SubResource("sky_material")
 background_mode = 2
 sky = SubResource("sky")
 
-[node name="Main" type="Node3D"]
+[node name="Main" type="Node3D" unique_id=404175495]
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1290088609]
 environment = SubResource("environment")
 
-[node name="Sun" type="DirectionalLight3D" parent="."]
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=1066843696]
 transform = Transform3D(1, 0, 0, 0, 0.707107, 0.707107, 0, -0.707107, 0.707107, 0, 5, 0)
 shadow_enabled = true
 
-[node name="Ground" type="CSGBox3D" parent="."]
+[node name="Ground" type="CSGBox3D" parent="." unique_id=1702770187]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1, 0)
 use_collision = true
 size = Vector3(20, 0.2, 20)
 
-[node name="FigureEight" type="Node3D" parent="."]
+[node name="Rider" type="Node3D" parent="." unique_id=1048577729]
 script = ExtResource("2")
 
-[node name="Unicycle" parent="FigureEight" instance=ExtResource("1")]
+[node name="Unicycle" parent="Rider" unique_id=399750585 instance=ExtResource("1")]
+SaddleBounceFrequency = 6.0
 
-[node name="Camera3D" type="Camera3D" parent="."]
+[node name="Camera3D" type="Camera3D" parent="." unique_id=2000332227]
 transform = Transform3D(1, 0, 0, 0, 0.9505, 0.3107, 0, -0.3107, 0.9505, 0, 2.2, 5.2)
-fov = 50.0
+fov = 37.1

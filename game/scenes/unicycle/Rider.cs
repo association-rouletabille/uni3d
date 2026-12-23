@@ -1,0 +1,200 @@
+using System;
+using Godot;
+
+namespace Uni3D;
+
+/// <summary>
+/// Rides its child <see cref="Unicycle"/> around a figure eight centered on this node, at constant speed,
+/// and does tricks on request: I = idle, H = hop.
+///
+/// A trick waits until the cranks are in the right position, plays once, then the ride resumes from
+/// where the trick left it.
+/// </summary>
+public partial class Rider : Node3D
+{
+    /// <summary>Distance from the crossing to the tip of each loop, in meters.</summary>
+    [Export(PropertyHint.Range, "1,10,0.1")]
+    public float Size { get; set; } = 3f;
+
+    /// <summary>Meters per second.</summary>
+    [Export(PropertyHint.Range, "0,5,0.1")]
+    public float Speed { get; set; } = 1.6f;
+
+    /// <summary>1 = the lean a real rider needs at this speed. More is cartoonish, 0 stays upright.</summary>
+    [Export(PropertyHint.Range, "0,3,0.1")]
+    public float LeanAmount { get; set; } = 2f;
+
+    /// <summary>How far the frame tips forward while rolling, in degrees per m/s.</summary>
+    [Export(PropertyHint.Range, "0,15,0.5")]
+    public float ForwardLean { get; set; } = 6f;
+
+    [ExportGroup("Idle")]
+
+    /// <summary>How far the cranks turn forward of the center, in degrees. They turn a bit less backward.</summary>
+    [Export(PropertyHint.Range, "20,120,1")]
+    public float IdleCrankTurn { get; set; } = 90f;
+
+    /// <summary>How far the frame tips back when the wheel is all the way forward, in degrees.</summary>
+    [Export(PropertyHint.Range, "0,30,0.5")]
+    public float IdleLean { get; set; } = 15f;
+
+    /// <summary>How far the frame tips forward at the center, in degrees.</summary>
+    [Export(PropertyHint.Range, "0,15,0.5")]
+    public float IdlePitch { get; set; } = 6f;
+
+    /// <summary>How many times the wheel goes forward, then backward.</summary>
+    [Export(PropertyHint.Range, "1,10")]
+    public int IdleRoundTrips { get; set; } = 3;
+
+    /// <summary>Seconds from one end to the other.</summary>
+    [Export(PropertyHint.Range, "0.3,2,0.01")]
+    public float IdleSwingTime { get; set; } = 0.74f;
+
+    [ExportGroup("Hop")]
+
+    /// <summary>Height of the first two hops, in meters.</summary>
+    [Export(PropertyHint.Range, "0.05,0.5,0.01")]
+    public float HopSmallHeight { get; set; } = 0.18f;
+
+    /// <summary>Height of the last hop, in meters.</summary>
+    [Export(PropertyHint.Range, "0.1,2,0.01")]
+    public float HopBigHeight { get; set; } = 0.57f;
+
+    /// <summary>How much the wheel and frame squish and stretch: 0 = not at all, more than 1 = exaggerated.</summary>
+    [Export(PropertyHint.Range, "0,2,0.05")]
+    public float HopSquash { get; set; } = 1f;
+
+    /// <summary>How far the frame tips forward while hopping, in degrees: 0 = upright.</summary>
+    [Export(PropertyHint.Range, "0,15,0.5")]
+    public float HopPitch { get; set; } = 0f;
+
+    /// <summary>Meters to stop before hopping, and to get back to speed after.</summary>
+    [Export(PropertyHint.Range, "0.1,1,0.05")]
+    public float HopBrakeDistance { get; set; } = 0.35f;
+
+    private const double Gravity = 9.81;
+
+    private readonly FigureEight _path = new();
+    private Unicycle _unicycle = null!;
+    private Key _requested;         // key of the trick waiting for the cranks, or None
+    private Trick? _trick;          // null while riding
+    private double _trickTime;      // seconds since it started
+    private TrickPose _trickPose;
+
+    private double RidingPitch => Mathf.DegToRad(ForwardLean * Speed);
+
+    public override void _Ready()
+    {
+        _unicycle = GetNode<Unicycle>("Unicycle");
+        Ride(0);
+        _unicycle.Pose(0);
+    }
+
+    public override void _UnhandledKeyInput(InputEvent @event)
+    {
+        // Ignored during a trick. While waiting for the cranks, the last key wins.
+        if (_trick == null && @event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.I or Key.H } key)
+            _requested = key.Keycode;
+    }
+
+    public override void _Process(double delta)
+    {
+        // Riding and tricks hand over in the middle of a frame: each one gets its share of the time.
+        double left = delta;
+        if (_trick == null)
+            left = Ride(left);
+        if (_trick != null)
+            left = Perform(left);
+        if (left > 0)
+            Ride(left);
+
+        _unicycle.Pose(delta);
+    }
+
+    /// <summary>Follow the path. Returns the seconds left if a trick starts before the end.</summary>
+    private double Ride(double seconds)
+    {
+        double distance = Speed * seconds;
+        double left = 0;
+        if (_requested != Key.None && Speed > 0)
+        {
+            // Idling is centered on vertical cranks, one pedal at the bottom.
+            // Hopping needs them horizontal, once the unicycle has stopped.
+            double toStart = _requested == Key.I ? DistanceToCrank(0) : DistanceToCrank(Math.PI / 2, HopBrakeDistance);
+            if (toStart <= distance)
+            {
+                left = seconds - toStart / Speed;
+                distance = toStart;
+                Start(_requested == Key.I ? NewIdle() : NewHop());
+            }
+        }
+
+        _path.Size = Size;
+        _path.Advance(distance);
+        _unicycle.Roll(distance);
+        Place(new TrickPose(RidingPitch, Riding: 1));
+        return left;
+    }
+
+    private void Start(Trick trick)
+    {
+        _requested = Key.None;
+        _trick = trick;
+        _trickTime = 0;
+        _trickPose = default;
+    }
+
+    private Idle NewIdle() => new(Speed, RidingPitch,
+        travel: Mathf.DegToRad(IdleCrankTurn) * Unicycle.WheelR,
+        lean: Mathf.DegToRad(IdleLean), pitch: Mathf.DegToRad(IdlePitch),
+        IdleRoundTrips, IdleSwingTime);
+
+    private Hop NewHop() => new(Speed, RidingPitch, HopBrakeDistance, Mathf.DegToRad(HopPitch),
+        HopSmallHeight, HopBigHeight, HopSquash);
+
+    /// <summary>Continue the trick. Returns the seconds left once it is over.</summary>
+    private double Perform(double seconds)
+    {
+        _trickTime += seconds;
+        var pose = _trick!.At(_trickTime);
+        double travel = pose.Travel - _trickPose.Travel;
+        _path.Advance(travel);
+        _unicycle.Roll(travel + pose.Offset - _trickPose.Offset);
+        _trickPose = pose;
+        Place(pose);
+
+        double left = _trickTime - _trick.Duration;
+        if (left < 0) return 0;
+        _trick = null;
+        return left;
+    }
+
+    /// <summary>
+    /// Meters to roll until a crank, left or right, is "early" meters away from pointing this way
+    /// (radians forward of straight down).
+    /// </summary>
+    private double DistanceToCrank(double angle, double early = 0)
+    {
+        // Rolling forward makes the angle decrease, and the two cranks are half a turn apart.
+        double turn = (_unicycle.CrankAngle - angle - early / Unicycle.WheelR) % Math.PI;
+        return (turn < 0 ? turn + Math.PI : turn) * Unicycle.WheelR;
+    }
+
+    /// <summary>Put the unicycle in this pose, at its place on the path.</summary>
+    private void Place(TrickPose pose)
+    {
+        // Balanced turn (LeanAmount = 1): gravity and centrifugal force line up with the frame.
+        double lean = pose.Riding * LeanAmount * Math.Atan(Speed * Speed * _path.Curvature / Gravity);
+
+        // The unicycle's origin is where the tire touches the ground, so leaning pivots around that
+        // point. The tire is round: without raising it a little, its side would sink into the ground.
+        double rise = Unicycle.TireR * (1 - Math.Cos(lean));
+
+        double heading = _path.Heading;
+        var forward = new Vector3(-(float)Math.Sin(heading), 0, -(float)Math.Cos(heading));
+        _unicycle.Position = _path.Position + forward * (float)pose.Offset + Vector3.Up * (float)(rise + pose.Lift);
+        _unicycle.Rotation = new Vector3(0, (float)heading, (float)lean);
+        _unicycle.Pitch = pose.Pitch;
+        _unicycle.Stretch = pose.Stretch;
+    }
+}

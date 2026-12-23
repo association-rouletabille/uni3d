@@ -117,7 +117,9 @@ Notes:
 - [ ] Modeling library: `Mirror`, `Hull`, 2D shapes + `LinearExtrude` / `RotateExtrude`, bake to mesh, SDF `SmoothUnion`
 - [ ] Physics rig: wheel `RigidBody3D` + frame body joined with `HingeJoint3D`
 - [ ] Balance / control model (lean to accelerate? pedal torque? auto-balance assist?)
-- [ ] Squash & stretch on the visual mesh only (spring-driven, volume preserving)
+- [x] Idle trick (I key): waits for vertical cranks, then flows into and out of the ride (`Rider.cs`, `Idle.cs`)
+- [x] Hop trick (H key): brakes to stop on horizontal cranks, two small hops, a big one (`Hop.cs`)
+- [x] Squash & stretch of the wheel and frame, volume preserving (`Unicycle.Stretch`), written as curves in the hop
 - [ ] Camera follow
 
 ### Look (procedural only)
@@ -148,6 +150,8 @@ Notes:
 
 | Date | Decision | Why |
 |---|---|---|
+| 2026-12-23 | Only the wheel and frame squash; the saddle and pedals keep their shape and follow | Contrast between rubbery and solid; they float, so no joint gives it away |
+| 2026-12-23 | Tricks are written curves (from the 2D animations of rouletabille.fr), only the saddle is on springs: soft when the frame tips (1.8 Hz), stiff for hops (9 Hz) | Exact timing, crank position and joins with the ride |
 | 2026-12-21 | **Trying:** C# models with an OpenSCAD-style API (`game/modeling/`), Godot CSG nodes compute the booleans | Text-only, readable, no parser; smooth SDF blends to add later |
 | 2026-12-21 | Godot 4.8 .NET build, .NET 10 (GodotSharp 4.8 requires net10.0) | C# for modeling and synth DSP |
 | 2026-12-21 | Godot 4.4+, Jolt Physics, Forward+ | Stable 3D physics; Jolt is built in since 4.4 |
@@ -190,7 +194,7 @@ Notes:
 
 The model departs from these on purpose, to look toon-ish: no spokes, cranks or seat post, so the pedals (still circling
 at 125 mm) and the saddle float, a solid 190 mm disc centered on the hub, a 130 mm wide donut tire with chunky treads,
-a fork made of thick tubes that end in teardrops, a wide saddle with a fat yellow bumper, and a green seat clamp and hub
+a fork made of thick tubes that end in teardrops, a wide saddle with a fat yellow bumper at the back and a thin one at the front, pedals made of two rubber blocks, and a green seat clamp and hub
 with no bearings or axle. The fork, saddle and bumper come from `docs/monocycle_toon_goutte_v3.scad`.
 Bumper shape: [QU-AX handles and bumpers](https://qu-ax.de/en/?p=3055),
 [Kris Holm Street saddle](https://unicycle.com/kris-holm-street-saddle),

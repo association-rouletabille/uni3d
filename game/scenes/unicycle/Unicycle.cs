@@ -24,10 +24,10 @@ public partial class Unicycle : ShapeModel
 	const string Paint = "#f5502f";       // frame
 	const string Black = "#1d1d1d";
 	const string Steel = "#b0b0b0";
-	const string Accent = "#f0b41e";      // saddle bumper
+	const string Accent = "#f0b41e";      // saddle bumpers and pedals
 	const string Green = "#2aab45";       // seat clamp and hub
 	// Wheel: a donut on a rim
-	const double WheelR = 0.370;          // [est] outer radius, as with the real 27.5 x 3.0" tire
+	public const double WheelR = 0.370;          // [est] outer radius, as with the real 27.5 x 3.0" tire
 	public const double TireR = 0.065;    // [toon] radius of the donut's tube, treads included: 130 mm wide (the real tire: 76 mm)
 	const double TireCenter = WheelR - TireR;   // from the axle to the middle of the tube
 	const double TreadH = 0.004;          // [toon] how far the tread blocks stick out
@@ -53,50 +53,112 @@ public partial class Unicycle : ShapeModel
 	const double FlareX = 0.060;          // [toon] how far the seat tube spreads over the arch, from the middle
 	const double FlareTop = 0.512;        // [toon] where it has become a plain tube
 	const double SeatTubeTop = 0.566;     // [photo]
+	const double ClampH = 0.040;          // [toon] height of the ring that closes the seat tube
+	const double ClampTop = SeatTubeTop + ClampH / 2;   // the saddle floats above this point, and tilts around it
 	// Pedals: they circle the axle as if the cranks were still there
 	const double PedalOrbit = 0.125;      // [spec] 125 mm cranks
-	const double PedalX = 0.152;          // [toon] inner side of the pedal, clears the legs and the hub's buttons
-	const double PedalW = 0.150;          // [toon] along the axle, at the widest (in the middle)
-	const double PedalEndW = 0.116;       // [toon] same, at the front and back edges
-	const double PedalL = 0.105;          // [toon] front to back
-	const double PedalT = 0.024;          // [toon] thickness
+	const double PedalX = 0.154;          // [toon] inner side of the pedal, clears the legs and the hub's buttons
+	const double PedalW = 0.145;          // [toon] along the axle
 	const double PedalAngle = 51;         // degrees forward of straight down
 
-	private double _wheelAngle;           // radians rolled forward
+	const double MaxBob = 0.040;          // the saddle never gets closer to the clamp than 28 mm
 
-	// Every part is described relative to its pivot: the axle, or the pedal's own center line.
-	// The pedals circle the axle with the wheel (no chain, no freewheel) but stay level,
-	// so each one is its own part.
+	/// <summary>Spring that makes the saddle trail when the frame tips, in Hz. Lower is softer: it trails more.</summary>
+	[Export(PropertyHint.Range, "0.5,10,0.1")]
+	public float SaddleFrequency { get; set; } = 1.8f;
+
+	/// <summary>
+	/// Spring that makes the saddle bounce when the unicycle hops or squishes, in Hz. It has to be much
+	/// stiffer: hops are far more violent.
+	/// </summary>
+	[Export(PropertyHint.Range, "2,20,0.5")]
+	public float SaddleBounceFrequency { get; set; } = 9f;
+
+	/// <summary>How fast the saddle stops wobbling: 0 = never, 1 = without swinging back.</summary>
+	[Export(PropertyHint.Range, "0,1,0.05")]
+	public float SaddleDamping { get; set; } = 0.35f;
+
+	/// <summary>How far the frame tips over the axle (radians, forward > 0).</summary>
+	public double Pitch { get; set; }
+
+	/// <summary>
+	/// Height of the wheel and frame: 1 = normal, less = squished, more = stretched. They get wider or
+	/// narrower to keep their volume. The saddle and pedals follow them without changing shape.
+	/// </summary>
+	public double Stretch { get; set; } = 1;
+
+	/// <summary>Where the left crank points: radians forward of straight down. Rolling forward makes it decrease.</summary>
+	public double CrankAngle => PedalAngle * Math.PI / 180 - _wheelAngle;
+
+	private double _wheelAngle;           // radians rolled forward
+	private readonly Spring _saddlePitch = new(), _saddleSway = new(), _saddleBounce = new();
+	private bool _posed;
+
+	// Every part is described relative to its pivot: the axle, the pedal's own center line or the top of the clamp.
+	// None is attached to another: Pose() places them all.
 	protected override IEnumerable<Part> Parts() =>
 	[
-		new("frame", Union(Fork(), SeatClamp(), Saddle()), Pivot: At(0, 0, WheelR)),
+		new("frame", Union(Fork(), SeatClamp()), Pivot: At(0, 0, WheelR)),
 		new("wheel", Union(Wheel(), Hub(), Disc()), Pivot: At(0, 0, WheelR)),
-		new("pedal_left", Pedal(-1), Pivot: PedalPivot(-1), Parent: "wheel"),
-		new("pedal_right", Pedal(+1), Pivot: PedalPivot(+1), Parent: "wheel"),
+		new("saddle", Saddle().Translate(0, 0, -ClampTop), Pivot: At(0, 0, WheelR + ClampTop)),
+		new("pedal_left", Pedal(-1), Pivot: At(0, 0, WheelR) + PedalPivot(-1)),
+		new("pedal_right", Pedal(+1), Pivot: At(0, 0, WheelR) + PedalPivot(+1)),
 	];
 
-	/// <summary>Tip the frame over the axle (radians, forward > 0). The wheel stays where it is.</summary>
-	public void Pitch(double angle)
+	/// <summary>Turn the wheel as if it rolled this far (meters, forward > 0) without slipping.</summary>
+	public void Roll(double distance) => _wheelAngle = Math.IEEERemainder(_wheelAngle + distance / WheelR, Math.Tau);
+
+	/// <summary>Place every part. Call it once per frame, after moving the unicycle, with the seconds elapsed.</summary>
+	public void Pose(double delta)
 	{
-		if (GetPart("frame") is { } frame) frame.Rotation = new Vector3(-(float)angle, 0, 0);
+		// From here on, axes are Godot's: Y up, -Z forward. So tipping or rolling forward is a negative rotation around X.
+		float width = (float)(1 / Math.Sqrt(Stretch));
+		var squash = Basis.FromScale(new Vector3(width, (float)Stretch, width));   // from the ground, where the origin is
+		var frame = new Basis(Vector3.Right, -(float)Pitch);
+		var wheel = new Basis(Vector3.Right, -(float)_wheelAngle);
+		var axle = new Vector3(0, (float)WheelR, 0);
+
+		Place("frame", squash * frame, squash * axle);
+		Place("wheel", squash * wheel, squash * axle);
+
+		// The pedals circle the axle with the wheel (no chain, no freewheel) but stay level.
+		Place("pedal_left", Basis.Identity, squash * (axle + wheel * YUp(PedalPivot(-1))));
+		Place("pedal_right", Basis.Identity, squash * (axle + wheel * YUp(PedalPivot(+1))));
+
+		// The saddle trails behind the frame. Springs pull it to the frame's angle, and to its place above
+		// the clamp: a soft one for the height it loses when the frame tips, a stiff one for hops and squash.
+		var tipped = frame * new Vector3(0, (float)ClampTop, 0);
+		var clamp = squash * (axle + tipped);
+		double sway = tipped.Y, bounce = Position.Y + clamp.Y - tipped.Y;
+		if (_posed)
+		{
+			_saddlePitch.Follow(Pitch, SaddleFrequency, SaddleDamping, delta);
+			_saddleSway.Follow(sway, SaddleFrequency, SaddleDamping, delta);
+			_saddleBounce.Follow(bounce, SaddleBounceFrequency, SaddleDamping, delta);
+		}
+		else
+		{
+			_saddlePitch.Rest(Pitch);
+			_saddleSway.Rest(sway);
+			_saddleBounce.Rest(bounce);
+			_posed = true;
+		}
+		// Slows down as it gets close to the limit, instead of hitting it.
+		double bob = MaxBob * Math.Tanh((_saddleSway.Value - sway + _saddleBounce.Value - bounce) / MaxBob);
+		Place("saddle", new Basis(Vector3.Right, -(float)_saddlePitch.Value), clamp + Vector3.Up * (float)bob);
 	}
 
-	/// <summary>Turn the wheel as if it rolled this far (meters, forward > 0) without slipping.</summary>
-	public void Roll(double distance)
+	private void Place(string part, Basis basis, Vector3 position)
 	{
-		_wheelAngle = Math.IEEERemainder(_wheelAngle + distance / WheelR, Math.Tau);
-
-		// Forward is -Z, so rolling forward is a negative rotation around X.
-		var turn = new Vector3(-(float)_wheelAngle, 0, 0);
-		if (GetPart("wheel") is { } wheel) wheel.Rotation = turn;
-		// Cancel the wheel's rotation so the pedals stay level.
-		if (GetPart("pedal_left") is { } left) left.Rotation = -turn;
-		if (GetPart("pedal_right") is { } right) right.Rotation = -turn;
+		if (GetPart(part) is { } node) node.Transform = new Transform3D(basis, position);
 	}
 
 	// ------------------------------------------------------------------ helpers
 
 	static Vector3 At(double x, double y, double z) => new((float)x, (float)y, (float)z);
+
+	/// <summary>The same point in Godot's axes.</summary>
+	static Vector3 YUp(Vector3 p) => new(p.X, p.Z, -p.Y);
 
 	static double Lerp(double a, double b, double t) => a + (b - a) * t;
 
@@ -228,10 +290,10 @@ public partial class Unicycle : ShapeModel
 	/// <summary>[toon] A ring with rounded edges that closes the seat tube.</summary>
 	static Shape SeatClamp()
 	{
-		const double r = 0.046, height = 0.040, round = 0.012;
+		const double r = 0.046, round = 0.012;
 		static Vector3[] Ring(double z, double r) => Ellipse(At(0, 0, SeatTubeTop + z), At(r, 0, 0), At(0, r, 0));
 		var upper = Steps(0, Math.PI / 2, 8)
-			.Select(a => (Z: height / 2 - round * (1 - Math.Sin(a)), R: r - round * (1 - Math.Cos(a)))).ToList();
+			.Select(a => (Z: ClampH / 2 - round * (1 - Math.Sin(a)), R: r - round * (1 - Math.Cos(a)))).ToList();
 		return Loft(
 		[
 			.. upper.AsEnumerable().Reverse().Select(p => Ring(-p.Z, p.R)),
@@ -247,8 +309,8 @@ public partial class Unicycle : ShapeModel
 	const double SaddleRearT = 0.058, SaddleFrontT = 0.042;  // [toon] half thicknesses
 	const double SaddleRearEnd = 0.087, SaddleFrontEnd = 0.055;   // [toon] length of the rounded ends
 
-	/// <summary>The saddle floats above the clamp. It has a smooth pad, wider at the back, and a bumper.</summary>
-	static Shape Saddle() => Union(SaddlePad(), SaddleBumper());
+	/// <summary>The saddle floats above the clamp. It has a smooth pad, wider at the back, and a bumper at each end.</summary>
+	static Shape Saddle() => Union(SaddlePad(), RearBumper(), FrontBumper());
 
 	static Shape SaddlePad()
 	{
@@ -279,25 +341,32 @@ public partial class Unicycle : ShapeModel
 		return At(0, Lerp(SaddleRear, SaddleFront, t), height) + p.Rotated(Vector3.Right, (float)Math.Atan(slope));
 	}
 
-	/// <summary>[toon] Bumper: a fat roll around the back edge, half sunk into the pad, for when the unicycle falls.</summary>
-	static Shape SaddleBumper()
+	/// <summary>[toon] A fat roll around the back edge, for when the unicycle falls.</summary>
+	static Shape RearBumper() => Bumper(0, SaddleRearW, -SaddleRearEnd, r: 0.035, sunk: 0.020, below: 0.011, reach: 82.5);
+
+	/// <summary>[toon] A thinner band, low around the nose.</summary>
+	static Shape FrontBumper() => Bumper(1, SaddleFrontW, SaddleFrontEnd, r: 0.018, sunk: 0.010, below: 0.010, reach: 58);
+
+	/// <summary>
+	/// A roll that follows the rounded end of the pad at t (0 = back, 1 = front), partly sunk into it.
+	/// "length" is how far that end goes forward, "reach" how far the roll goes around each side, in degrees.
+	/// </summary>
+	static Shape Bumper(double t, double halfWidth, double length, double r, double sunk, double below, double reach)
 	{
-		const double r = 0.035, sunk = 0.020, below = 0.011;
-		const double reach = 82.5 * Math.PI / 180;   // how far it goes around each side
-
-		static Vector3 Center(double a) =>
-			At((SaddleRearW - sunk) * Math.Sin(a), -(SaddleRearEnd - sunk) * Math.Cos(a), -below);
-		static Vector3 Along(double a) => (Center(a + 0.001) - Center(a - 0.001)).Normalized();
+		Vector3 Center(double a) =>
+			At((halfWidth - sunk) * Math.Sin(a), (length - Math.CopySign(sunk, length)) * Math.Cos(a), -below);
+		Vector3 Along(double a) => (Center(a + 0.001) - Center(a - 0.001)).Normalized();
 		// Ring around the roll at angle a, moved along it to round off the ends
-		static Vector3[] Ring(double a, double shift, double size) =>
+		Vector3[] Ring(double a, double shift, double size) =>
 			Ellipse(Center(a) + Along(a) * (float)shift, Along(a).Cross(Vector3.Back) * (float)size, Vector3.Back * (float)size)
-				.Select(p => OnSaddle(0, p)).ToArray();
+				.Select(p => OnSaddle(t, p)).ToArray();
 
+		double end = reach * Math.PI / 180;
 		return Loft(
 		[
-			.. Steps(0, Math.PI / 2, 12).Skip(1).Select(b => Ring(-reach, -r * Math.Cos(b), r * Math.Sin(b))),
-			.. Steps(-reach, reach, 48).Skip(1).Select(a => Ring(a, 0, r)),
-			.. Steps(Math.PI / 2, 0, 12).Skip(1).SkipLast(1).Select(b => Ring(reach, r * Math.Cos(b), r * Math.Sin(b))),
+			.. Steps(0, Math.PI / 2, 12).Skip(1).Select(b => Ring(-end, -r * Math.Cos(b), r * Math.Sin(b))),
+			.. Steps(-end, end, 48).Skip(1).Select(a => Ring(a, 0, r)),
+			.. Steps(Math.PI / 2, 0, 12).Skip(1).SkipLast(1).Select(b => Ring(end, r * Math.Cos(b), r * Math.Sin(b))),
 		]).Color(Accent);
 	}
 	// ------------------------------------------------------------------ pedals
@@ -309,27 +378,46 @@ public partial class Unicycle : ShapeModel
 		return At(side * PedalX, PedalOrbit * Math.Sin(a), -PedalOrbit * Math.Cos(a));
 	}
 
-	/// <summary>Platform pedal: a flat hexagonal frame, with an opening on each side of the bar that holds the axle.</summary>
+	/// <summary>[toon] Rubber block pedal: two plump pads, one behind the other, held by a bar and two end plates.</summary>
 	static Shape Pedal(int side)
 	{
-		const double rail = 0.013, bar = 0.012;   // front and back rails, half of the center bar
-		const double end = PedalL / 2;
-
-		// Half of the outline's width, y away from the axle line
-		static double HalfWidth(double y) => Lerp(PedalW, PedalEndW, y / end) / 2;
-
-		var outline = LinearExtrude(PedalT, center: true, points:
-		[
-			(HalfWidth(0), 0), (HalfWidth(end), end), (-HalfWidth(end), end),
-			(-HalfWidth(0), 0), (-HalfWidth(end), -end), (HalfWidth(end), -end),
-		]);
-		double near = HalfWidth(bar) - 0.016, far = HalfWidth(end - rail) - 0.016;
-		var opening = LinearExtrude(2 * PedalT, center: true, points:
-			[(near, bar), (far, end - rail), (-far, end - rail), (-near, bar)]);
+		const double plate = 0.018;   // thickness
+		static Shape Pad(double y) => Cushion(0.066, 0.0195, 0.046, round: 0.013, squareness: 4).Translate(0, y, 0);
+		static Shape EndPlate(double x) => Cushion(0.019, 0.047, plate, round: 0.0085, squareness: 3).Rotate(0, 90, 0).Translate(x, 0, 0);
 
 		return Union(
-			outline - opening - opening.Rotate(0, 0, 180),
-			OnAxle(0, PedalW - 0.012, 0.016)   // axle barrel, a bit thicker than the frame
-		).Translate(side * PedalW / 2, 0, 0).Color("#333333");
+			Union(Pad(-0.032), Pad(0.032)).Color("#333333"),
+			Union(
+				EndPlate((plate - PedalW) / 2),
+				EndPlate((PedalW - plate) / 2),
+				OnAxle(0, PedalW - plate, 0.0125)).Color(Accent)
+		).Translate(side * PedalW / 2, 0, 0);
+	}
+
+	/// <summary>
+	/// Flat block with rounded edges, centered. Seen from above it goes from an ellipse (squareness 2)
+	/// to nearly a rectangle (squareness 5 and more).
+	/// </summary>
+	static Shape Cushion(double halfX, double halfY, double thickness, double round, double squareness)
+	{
+		// The outline moved inward by "inset", at height z
+		Vector3[] Ring(double inset, double z) => Enumerable.Range(0, 96).Select(i =>
+		{
+			double angle = Math.Tau * (i + 0.5) / 96, cos = Math.Cos(angle), sin = Math.Sin(angle);
+			double x = Math.CopySign(Math.Pow(Math.Abs(cos), 2 / squareness), cos);
+			double y = Math.CopySign(Math.Pow(Math.Abs(sin), 2 / squareness), sin);
+			var outward = At(
+				Math.CopySign(Math.Pow(Math.Abs(x), squareness - 1), x) / halfX,
+				Math.CopySign(Math.Pow(Math.Abs(y), squareness - 1), y) / halfY, 0).Normalized();
+			return At(halfX * x, halfY * y, z) - outward * (float)inset;
+		}).ToArray();
+
+		var upper = Steps(0, Math.PI / 2, 12)
+			.Select(a => (Inset: round * (1 - Math.Cos(a)), Z: thickness / 2 - round * (1 - Math.Sin(a)))).ToList();
+		return Loft(
+		[
+			.. upper.AsEnumerable().Reverse().Select(p => Ring(p.Inset, -p.Z)),
+			.. upper.Select(p => Ring(p.Inset, p.Z)),
+		]);
 	}
 }
