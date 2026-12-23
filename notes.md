@@ -113,6 +113,7 @@ Notes:
 ### Unicycle (main character)
 - [x] First unicycle model as code: `game/scenes/unicycle/Unicycle.cs`
 - [x] Open in Godot 4.8 .NET and check the model renders (34 CSG nodes, 1.09 m tall, all parts in place)
+- [x] Modeling library: `Loft` (smooth skin over successive rings, instead of chains of `hull()`)
 - [ ] Modeling library: `Mirror`, `Hull`, 2D shapes + `LinearExtrude` / `RotateExtrude`, bake to mesh, SDF `SmoothUnion`
 - [ ] Physics rig: wheel `RigidBody3D` + frame body joined with `HingeJoint3D`
 - [ ] Balance / control model (lean to accelerate? pedal torque? auto-balance assist?)
@@ -187,9 +188,10 @@ Notes:
 | Seat tube length, leg taper, crank offset, disc side | about 190 mm, 30 → 22 mm, 86 mm, inboard left | measured on the product photos |
 | Tire outer diameter, saddle, pedal, crank thickness, hub flanges | 740 mm, 370 x 140 mm, 100 mm, 18 mm, 60 mm | estimates: **measure on a real one** |
 
-The model departs from these on purpose, to look toon-ish: no spokes or cranks (the pedals still circle at 125 mm),
-a solid 190 mm disc centered on the hub, a 130 mm wide donut tire with a wider fork and hub to clear it,
-thicker frame tubes and saddle, a yellow saddle handle and bumper, a green seat clamp and a metal seat post.
-Handle and bumper shapes: [QU-AX handles and bumpers](https://qu-ax.de/en/?p=3055),
+The model departs from these on purpose, to look toon-ish: no spokes, cranks or seat post, so the pedals (still circling
+at 125 mm) and the saddle float, a solid 190 mm disc centered on the hub, a 130 mm wide donut tire with chunky treads,
+a fork made of thick tubes that end in teardrops, a wide saddle with a fat yellow bumper, and a green seat clamp and hub
+with no bearings or axle. The fork, saddle and bumper come from `docs/monocycle_toon_goutte_v3.scad`.
+Bumper shape: [QU-AX handles and bumpers](https://qu-ax.de/en/?p=3055),
 [Kris Holm Street saddle](https://unicycle.com/kris-holm-street-saddle),
 [Nimbus Stadium saddle](https://unicycle.com/nimbus-stadium-saddle-black).

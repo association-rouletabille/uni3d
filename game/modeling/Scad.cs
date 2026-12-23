@@ -35,6 +35,14 @@ public static class Scad
     public static Shape LinearExtrude(double height, (double X, double Y)[] points, bool center = false) =>
         new ExtrudedPolygon(points.Select(p => new Vector2((float)p.X, (float)p.Y)).ToArray(), height, center);
 
+    /// <summary>Smooth skin over successive rings, like hull() between each pair of slices. See <see cref="Ellipse"/>.</summary>
+    public static Shape Loft(IEnumerable<Vector3[]> rings) => new LoftShape(rings.ToList());
+
+    /// <summary>A ring for <see cref="Loft"/>: a and b are the ellipse's half axes, as vectors.</summary>
+    public static Vector3[] Ellipse(Vector3 center, Vector3 a, Vector3 b, int fn = 64) =>
+        Enumerable.Range(0, fn).Select(i => Mathf.Tau * i / fn)
+            .Select(angle => center + a * Mathf.Cos(angle) + b * Mathf.Sin(angle)).ToArray();
+
     // --- Booleans ---
 
     public static Shape Union(params Shape[] shapes) => Flatten(BooleanOp.Union, shapes);
@@ -65,6 +73,21 @@ public static class Scad
         SpecularMode = BaseMaterial3D.SpecularModeEnum.Toon,
         RimEnabled = true,
         Rim = 0.3f,
+    };
+
+    /// <summary>Glossy paint: toon shading under a clear varnish that shows crisp highlights and reflects the sky.</summary>
+    public static Material GlossyMaterial(Color color) => new StandardMaterial3D
+    {
+        AlbedoColor = color,
+        DiffuseMode = BaseMaterial3D.DiffuseModeEnum.Toon,
+        SpecularMode = BaseMaterial3D.SpecularModeEnum.Toon,
+        Roughness = 0.45f,   // lower values darken the shaded side a lot
+        MetallicSpecular = 0.8f,
+        RimEnabled = true,
+        Rim = 0.3f,
+        ClearcoatEnabled = true,
+        Clearcoat = 1f,
+        ClearcoatRoughness = 0.2f,
     };
 
     /// <summary>Metal: the color mixed with a reflection of the sky.</summary>

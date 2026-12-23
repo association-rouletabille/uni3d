@@ -37,7 +37,10 @@ public abstract record Shape
     public Shape Color(string htmlColor) => Color(new Color(htmlColor));
 
     /// <summary>Like <see cref="Color(string)"/>, but shiny metal that reflects the sky.</summary>
-    public Shape Metal(string htmlColor) => new Colored(this, new Color(htmlColor), Metallic: true);
+    public Shape Metal(string htmlColor) => new Colored(this, new Color(htmlColor), Finish.Metal);
+
+    /// <summary>Like <see cref="Color(string)"/>, but shiny like fresh car paint.</summary>
+    public Shape Glossy(string htmlColor) => new Colored(this, new Color(htmlColor), Finish.Glossy);
 
     public Shape Transformed(Transform3D t) => this switch
     {
@@ -173,6 +176,62 @@ public sealed record ExtrudedPolygon(Vector2[] Points, double Height, bool Cente
     };
 }
 
+/// <summary>
+/// Smooth skin stretched over successive rings (all with the same number of points), closed at both ends.
+/// Stands in for OpenSCAD's chains of hull() between thin slices, but makes a single surface without ridges.
+/// </summary>
+public sealed record LoftShape(IReadOnlyList<Vector3[]> Rings) : Shape
+{
+    public override CsgShape3D ToNode(BuildContext ctx)
+    {
+        int n = Rings[0].Length, lastRing = (Rings.Count - 1) * n;
+        var points = Rings.SelectMany(ring => ring).ToList();
+        int start = points.Count, end = start + 1;   // centers of the two end caps
+        points.Add(Center(Rings[0]));
+        points.Add(Center(Rings[^1]));
+
+        var triangles = new List<int>();
+        for (int j = 0; j < n; j++)
+        {
+            int next = (j + 1) % n;
+            for (int ring = 0; ring < lastRing; ring += n)
+            {
+                int a = ring + j, b = ring + next;
+                triangles.AddRange([a, b, b + n, a, b + n, a + n]);
+            }
+            triangles.AddRange([start, next, j, end, lastRing + j, lastRing + next]);
+        }
+
+        // Godot's front faces are clockwise. The sign of the volume tells which way the rings were listed.
+        float volume = 0;
+        for (int i = 0; i < triangles.Count; i += 3)
+            volume += points[triangles[i]].Dot(points[triangles[i + 1]].Cross(points[triangles[i + 2]]));
+        if (volume > 0)
+            triangles.Reverse();
+
+        var normals = new Vector3[points.Count];
+        for (int i = 0; i < triangles.Count; i += 3)
+        {
+            var (a, b, c) = (triangles[i], triangles[i + 1], triangles[i + 2]);
+            var normal = (points[c] - points[a]).Cross(points[b] - points[a]);
+            normals[a] += normal;
+            normals[b] += normal;
+            normals[c] += normal;
+        }
+
+        var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = points.ToArray();
+        arrays[(int)Mesh.ArrayType.Normal] = normals.Select(normal => normal.Normalized()).ToArray();
+        arrays[(int)Mesh.ArrayType.Index] = triangles.ToArray();
+        var mesh = new ArrayMesh();
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        return new CsgMesh3D { Name = "loft", Mesh = mesh, Material = ctx.Material };
+    }
+
+    private static Vector3 Center(Vector3[] ring) => ring.Aggregate((a, b) => a + b) / ring.Length;
+}
+
 // ---------------------------------------------------------------- modifiers
 
 public sealed record TransformedShape(Shape Child, Transform3D Transform) : Shape
@@ -185,10 +244,17 @@ public sealed record TransformedShape(Shape Child, Transform3D Transform) : Shap
     }
 }
 
-public sealed record Colored(Shape Child, Color Value, bool Metallic = false) : Shape
+public enum Finish { Toon, Glossy, Metal }
+
+public sealed record Colored(Shape Child, Color Value, Finish Finish = Finish.Toon) : Shape
 {
     public override CsgShape3D ToNode(BuildContext ctx) =>
-        Child.ToNode(ctx with { Material = Metallic ? Scad.MetalMaterial(Value) : Scad.ToonMaterial(Value) });
+        Child.ToNode(ctx with { Material = Finish switch
+        {
+            Finish.Metal => Scad.MetalMaterial(Value),
+            Finish.Glossy => Scad.GlossyMaterial(Value),
+            _ => Scad.ToonMaterial(Value),
+        } });
 }
 
 // ---------------------------------------------------------------- booleans
