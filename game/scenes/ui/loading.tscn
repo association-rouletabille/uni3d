@@ -1,0 +1,70 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/ui/Loading.cs" id="1"]
+
+[sub_resource type="StyleBoxFlat" id="bar_background"]
+bg_color = Color(0.25, 0.25, 0.25, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="bar_fill"]
+bg_color = Color(0.941, 0.706, 0.118, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[node name="Loading" type="CanvasLayer"]
+layer = 99
+script = ExtResource("1")
+Scene = "res://scenes/main.tscn"
+
+[node name="Background" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.15, 0.15, 0.15, 1)
+
+[node name="Center" type="CenterContainer" parent="Background"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Lines" type="VBoxContainer" parent="Background/Center"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Label" type="Label" parent="Background/Center/Lines"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+text = "Building..."
+horizontal_alignment = 1
+
+[node name="Progress" type="HBoxContainer" parent="Background/Center/Lines"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Counter" type="Label" parent="Background/Center/Lines/Progress"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(56, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+horizontal_alignment = 2
+
+[node name="Bar" type="ProgressBar" parent="Background/Center/Lines/Progress"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(360, 16)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_styles/background = SubResource("bar_background")
+theme_override_styles/fill = SubResource("bar_fill")
+max_value = 1.0
+step = 0.001
+show_percentage = false

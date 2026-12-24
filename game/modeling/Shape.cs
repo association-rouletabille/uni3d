@@ -59,6 +59,9 @@ public abstract record Shape
 
     public abstract CsgShape3D ToNode(BuildContext ctx);
 
+    /// <summary>Roughly how many triangles go into it, so how long it takes to build. For progress bars.</summary>
+    public abstract int CountTriangles(int segments);
+
     protected static Vector3 V(double x, double y, double z) => new((float)x, (float)y, (float)z);
 }
 
@@ -69,6 +72,8 @@ public sealed record BuildContext(int Segments, Material? Material);
 
 public sealed record Box(Vector3 Size, bool Center) : Shape
 {
+    public override int CountTriangles(int segments) => 12;
+
     public override CsgShape3D ToNode(BuildContext ctx) => new CsgBox3D
     {
         Name = "cube",
@@ -81,6 +86,12 @@ public sealed record Box(Vector3 Size, bool Center) : Shape
 
 public sealed record SphereShape(double R, int Fn) : Shape
 {
+    public override int CountTriangles(int segments)
+    {
+        int n = Fn > 0 ? Fn : segments;
+        return n * n;
+    }
+
     public override CsgShape3D ToNode(BuildContext ctx)
     {
         int n = Fn > 0 ? Fn : ctx.Segments;
@@ -100,6 +111,8 @@ public sealed record CylinderShape(double H, double R1, double R2, bool Center, 
 {
     // Godot cylinders are centered on the Y axis; OpenSCAD cylinders stand on Z = 0 along Z.
     private static readonly Basis _yToZ = new(Vector3.Right, Mathf.Pi / 2);
+
+    public override int CountTriangles(int segments) => 4 * (Fn > 0 ? Fn : segments);
 
     public override CsgShape3D ToNode(BuildContext ctx)
     {
@@ -146,6 +159,12 @@ public sealed record TorusShape(double R, double Tube, int Fn) : Shape
     // Godot tori lie in the XZ plane around Y; OpenSCAD-style, ours lies in XY around Z.
     private static readonly Basis _yToZ = new(Vector3.Right, Mathf.Pi / 2);
 
+    public override int CountTriangles(int segments)
+    {
+        int n = Fn > 0 ? Fn : segments;
+        return n * n;
+    }
+
     public override CsgShape3D ToNode(BuildContext ctx)
     {
         int n = Fn > 0 ? Fn : ctx.Segments;
@@ -165,6 +184,8 @@ public sealed record TorusShape(double R, double Tube, int Fn) : Shape
 
 public sealed record ExtrudedPolygon(Vector2[] Points, double Height, bool Center) : Shape
 {
+    public override int CountTriangles(int segments) => 4 * Points.Length;
+
     public override CsgShape3D ToNode(BuildContext ctx) => new CsgPolygon3D
     {
         Name = "linear_extrude",
@@ -182,6 +203,8 @@ public sealed record ExtrudedPolygon(Vector2[] Points, double Height, bool Cente
 /// </summary>
 public sealed record LoftShape(IReadOnlyList<Vector3[]> Rings) : Shape
 {
+    public override int CountTriangles(int segments) => 2 * Rings.Count * Rings[0].Length;
+
     public override CsgShape3D ToNode(BuildContext ctx)
     {
         int n = Rings[0].Length, lastRing = (Rings.Count - 1) * n;
@@ -241,6 +264,8 @@ public sealed record LoftShape(IReadOnlyList<Vector3[]> Rings) : Shape
 
 public sealed record TransformedShape(Shape Child, Transform3D Transform) : Shape
 {
+    public override int CountTriangles(int segments) => Child.CountTriangles(segments);
+
     public override CsgShape3D ToNode(BuildContext ctx)
     {
         CsgShape3D node = Child.ToNode(ctx);
@@ -253,6 +278,8 @@ public enum Finish { Toon, Glossy, Metal }
 
 public sealed record Colored(Shape Child, Color Value, Finish Finish = Finish.Toon) : Shape
 {
+    public override int CountTriangles(int segments) => Child.CountTriangles(segments);
+
     public override CsgShape3D ToNode(BuildContext ctx) =>
         Child.ToNode(ctx with
         {
@@ -271,6 +298,8 @@ public enum BooleanOp { Union, Difference, Intersection }
 
 public sealed record BooleanShape(BooleanOp Op, IReadOnlyList<Shape> Children) : Shape
 {
+    public override int CountTriangles(int segments) => Children.Sum(child => child.CountTriangles(segments));
+
     public override CsgShape3D ToNode(BuildContext ctx)
     {
         // Godot applies each child's operation to the result of the children before it,
