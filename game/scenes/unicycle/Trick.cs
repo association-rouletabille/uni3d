@@ -8,21 +8,29 @@ namespace Uni3D;
 /// </summary>
 /// <param name="Pitch">How far the frame is tipped.</param>
 /// <param name="Riding">1 = still riding, 0 = standing. Fades the lean of a turn.</param>
-/// <param name="Travel">Meters rolled along the path.</param>
+/// <param name="Travel">Meters covered along the path, or beside it with Swerve.</param>
 /// <param name="Offset">Meters rolled straight ahead, away from the path.</param>
 /// <param name="Lift">Meters off the ground.</param>
 /// <param name="Stretch">Height of the wheel and frame: 1 = normal.</param>
 /// <param name="Spot">Where it hopped to, away from the path.</param>
 /// <param name="Saddle">What the saddle does on top of following the frame.</param>
+/// <param name="Swerve">Meters rolled to the left of the path. Spot.Turn has to face that way.</param>
+/// <param name="Lean">How far it all leans to the left, on top of the lean of a turn.</param>
+/// <param name="Stars">The ones that circle around its head.</param>
 public readonly record struct TrickPose(
     double Pitch, double Riding, double Travel = 0, double Offset = 0, double Lift = 0, double Stretch = 1,
-    Spot Spot = default, SaddlePose Saddle = default);
+    Spot Spot = default, SaddlePose Saddle = default, double Swerve = 0, double Lean = 0, Stars Stars = default);
 
 /// <summary>A place reached by hopping, so without turning the wheel.</summary>
 /// <param name="Ahead">In meters.</param>
 /// <param name="Side">In meters, left > 0.</param>
 /// <param name="Turn">In radians, left > 0.</param>
 public readonly record struct Spot(double Ahead, double Side, double Turn);
+
+/// <summary>See <see cref="StarRing"/>.</summary>
+/// <param name="Age">Seconds since they popped. None at 0 or before.</param>
+/// <param name="Fade">1 = gone.</param>
+public readonly record struct Stars(double Age, double Fade);
 
 /// <summary>The saddle moves like a head, with its nose at the front. Angles are in radians.</summary>
 /// <param name="Pitch">Nose down > 0, nose up &lt; 0.</param>

@@ -92,6 +92,10 @@ public partial class Unicycle : ShapeModel
 	/// <summary>What the saddle does on top of trailing behind the frame.</summary>
 	public SaddlePose Saddle { get; set; }
 
+	/// <summary>The middle of the saddle, in the axes of this node's parent.</summary>
+	public Transform3D Head => Transform * GetPart("saddle")!.Transform
+		* new Transform3D(Basis.Identity, YUp(At(0, (_saddleRear + _saddleFront) / 2, _saddleH - _clampTop)));
+
 	/// <summary>Where the left crank points: radians forward of straight down. Rolling forward makes it decrease.</summary>
 	public double CrankAngle => _pedalAngle * Math.PI / 180 - _wheelAngle;
 

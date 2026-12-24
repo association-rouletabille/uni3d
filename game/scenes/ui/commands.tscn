@@ -83,3 +83,15 @@ horizontal_alignment = 1
 layout_mode = 2
 theme_override_font_sizes/font_size = 14
 text = "Puzzled"
+
+[node name="DizzyKey" type="Label" parent="Panel/Keys"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.941, 0.706, 0.118, 1)
+theme_override_font_sizes/font_size = 14
+text = "D"
+horizontal_alignment = 1
+
+[node name="Dizzy" type="Label" parent="Panel/Keys"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "Dizzy"
