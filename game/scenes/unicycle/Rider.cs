@@ -4,7 +4,7 @@ using Godot;
 namespace Uni3D;
 
 /// <summary>
-/// Rides its child <see cref="Unicycle"/> around a figure eight centered on this node, at constant speed,
+/// Rides its child <see cref="Unicycle"/> around a figure eight centered on this node
 /// and does tricks on request: I = idle, H = hop, S = sad, E = excited, P = puzzled, D = dizzy.
 /// The player sees these keys in scenes/ui/commands.tscn.
 ///
@@ -17,15 +17,22 @@ public partial class Rider : Node3D
     [Export(PropertyHint.Range, "1,10,0.1")]
     public float Size { get; set; } = 3f;
 
-    /// <summary>Meters per second.</summary>
+    /// <summary>How fast it rides, in m/s. It changes neither the tricks nor how far the unicycle leans.</summary>
     [Export(PropertyHint.Range, "0,5,0.1")]
-    public float Speed { get; set; } = 1.6f;
+    public float Speed { get; set; } = 2.2f;
 
-    /// <summary>1 = the lean a real rider needs at this speed. More is cartoonish, 0 stays upright.</summary>
+    /// <summary>
+    /// How fast it goes when a trick starts and ends, in m/s. The ride slows down (or speeds up) to it just before.
+    /// The unicycle always leans as if it rode at this speed.
+    /// </summary>
+    [Export(PropertyHint.Range, "0.5,5,0.1")]
+    public float TrickSpeed { get; set; } = 1.6f;
+
+    /// <summary>1 = the lean a real rider needs at TrickSpeed. More is cartoonish, 0 stays upright.</summary>
     [Export(PropertyHint.Range, "0,3,0.1")]
     public float LeanAmount { get; set; } = 2f;
 
-    /// <summary>How far the frame tips forward while rolling, in degrees per m/s.</summary>
+    /// <summary>How far the frame tips forward while rolling, in degrees per m/s of TrickSpeed.</summary>
     [Export(PropertyHint.Range, "0,15,0.5")]
     public float ForwardLean { get; set; } = 6f;
 
@@ -74,21 +81,24 @@ public partial class Rider : Node3D
     public float HopPitch { get; set; } = 0f;
 
     private const double _gravity = 9.81;
+    private const double _acceleration = 2;   // m/s², between the speed of the ride and the speed of the tricks
 
     private readonly FigureEight _path = new();
     private readonly StarRing _stars = new() { Name = "Stars" };
     private Unicycle _unicycle = null!;
+    private double _speed;          // m/s, while riding
     private Key _requested;         // key of the trick waiting for the cranks, or None
     private Trick? _trick;          // null while riding
     private double _trickTime;      // seconds since it started
     private TrickPose _trickPose;
 
-    private double RidingPitch => Mathf.DegToRad(ForwardLean * Speed);
+    private double RidingPitch => Mathf.DegToRad(ForwardLean * TrickSpeed);
 
     public override void _Ready()
     {
         _unicycle = GetNode<Unicycle>("Unicycle");
         AddChild(_stars);
+        _speed = Speed;
         Ride(0);
         _unicycle.Pose(0);
     }
@@ -129,12 +139,19 @@ public partial class Rider : Node3D
     /// <summary>Follow the path. Returns the seconds left if a trick starts before the end.</summary>
     private double Ride(double seconds)
     {
-        double distance = Speed * seconds;
+        // Dizzy crashes without warning: it doesn't slow down first.
+        double target = _requested is Key.None or Key.D ? Speed : TrickSpeed;
+        bool ready = _speed == target;
+        double change = Math.Min(Math.Abs(target - _speed) / _acceleration, seconds);   // in seconds
+        double newSpeed = Mathf.MoveToward(_speed, target, _acceleration * seconds);
+        double distance = (_speed + newSpeed) / 2 * change + newSpeed * (seconds - change);
+        _speed = newSpeed;
+
         double left = 0;
-        if (_requested != Key.None && Speed > 0)
+        if (_requested == Key.D || (_requested != Key.None && ready))
         {
             // Idling is centered on vertical cranks, one pedal at the bottom.
-            // Dizzy crashes without warning, so any position will do.
+            // Dizzy starts right away, in any position.
             // The other tricks need them horizontal, once the unicycle has stopped.
             double toStart = _requested switch
             {
@@ -144,7 +161,7 @@ public partial class Rider : Node3D
             };
             if (toStart <= distance)
             {
-                left = seconds - toStart / Speed;
+                left = toStart == 0 ? seconds : seconds - toStart / _speed;
                 distance = toStart;
                 Start(NewTrick(_requested));
             }
@@ -168,19 +185,19 @@ public partial class Rider : Node3D
     private Trick NewTrick(Key key) => key switch
     {
         Key.I => NewIdle(),
-        Key.S => new Sad(Speed, RidingPitch, BrakeDistance),
-        Key.E => new Excited(Speed, RidingPitch, BrakeDistance, HopSquash),
-        Key.P => new Puzzled(Speed, RidingPitch, BrakeDistance),
-        Key.D => new Dizzy(Speed, RidingPitch),
+        Key.S => new Sad(TrickSpeed, RidingPitch, BrakeDistance),
+        Key.E => new Excited(TrickSpeed, RidingPitch, BrakeDistance, HopSquash),
+        Key.P => new Puzzled(TrickSpeed, RidingPitch, BrakeDistance),
+        Key.D => new Dizzy(TrickSpeed, RidingPitch),
         _ => NewHop(),
     };
 
-    private Idle NewIdle() => new(Speed, RidingPitch,
+    private Idle NewIdle() => new(TrickSpeed, RidingPitch,
         travel: Mathf.DegToRad(IdleCrankTurn) * Unicycle.WheelR,
         lean: Mathf.DegToRad(IdleLean), pitch: Mathf.DegToRad(IdlePitch),
         IdleRoundTrips, IdleSwingTime);
 
-    private Hop NewHop() => new(Speed, RidingPitch, BrakeDistance, Mathf.DegToRad(HopPitch),
+    private Hop NewHop() => new(TrickSpeed, RidingPitch, BrakeDistance, Mathf.DegToRad(HopPitch),
         HopSmallHeight, HopBigHeight, HopSquash);
 
     /// <summary>Continue the trick. Returns the seconds left once it is over.</summary>
@@ -203,6 +220,7 @@ public partial class Rider : Node3D
         }
 
         _trick = null;
+        _speed = TrickSpeed;
         return left;
     }
 
@@ -221,7 +239,7 @@ public partial class Rider : Node3D
     private void Place(TrickPose pose)
     {
         // Balanced turn (LeanAmount = 1): gravity and centrifugal force line up with the frame.
-        double lean = pose.Riding * LeanAmount * Math.Atan(Speed * Speed * _path.Curvature / _gravity) + pose.Lean;
+        double lean = pose.Riding * LeanAmount * Math.Atan(TrickSpeed * TrickSpeed * _path.Curvature / _gravity) + pose.Lean;
 
         // The unicycle's origin is where the tire touches the ground, so leaning pivots around that
         // point. The tire is round: without raising it a little, its side would sink into the ground.
