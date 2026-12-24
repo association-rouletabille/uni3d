@@ -85,6 +85,7 @@ public partial class Rider : Node3D
 
     private readonly FigureEight _path = new();
     private readonly StarRing _stars = new() { Name = "Stars" };
+    private readonly QuestionMarks _questions = new() { Name = "Questions" };
     private Unicycle _unicycle = null!;
     private double _speed;          // m/s, while riding
     private Key _requested;         // key of the trick waiting for the cranks, or None
@@ -98,6 +99,7 @@ public partial class Rider : Node3D
     {
         _unicycle = GetNode<Unicycle>("Unicycle");
         AddChild(_stars);
+        AddChild(_questions);
         _speed = Speed;
         Ride(0);
         _unicycle.Pose(0);
@@ -133,7 +135,9 @@ public partial class Rider : Node3D
         }
 
         _unicycle.Pose(delta);
-        _stars.Pose(_trick == null ? default : _trickPose.Stars, _unicycle.Head);
+        TrickPose shown = _trick == null ? default : _trickPose;
+        _stars.Pose(shown.Stars, _unicycle.Head);
+        _questions.Pose(shown.Questions, _unicycle.Head);
     }
 
     /// <summary>Follow the path. Returns the seconds left if a trick starts before the end.</summary>

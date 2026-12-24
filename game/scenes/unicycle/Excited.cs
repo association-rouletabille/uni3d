@@ -45,7 +45,7 @@ public sealed class Excited : StandingTrick
     public Excited(double speed, double ridingPitch, double brakeDistance, double squash) : base(speed, ridingPitch, brakeDistance)
     {
         _jumps = new JumpTrack(squash);
-        double time = Bounce(0.35, _hops);   // trembles on the spot first
+        double time = Bounce(0, _hops);
         // Gathers itself, then spins. A full turn ends where it started, so the ride resumes without a jump.
         _jumps.Squash(time + 0.045, 0.85);
         _jumps.Squash(time + 0.150, 0.76);

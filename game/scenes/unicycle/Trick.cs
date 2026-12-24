@@ -17,9 +17,11 @@ namespace Uni3D;
 /// <param name="Swerve">Meters rolled to the left of the path. Spot.Turn has to face that way.</param>
 /// <param name="Lean">How far it all leans to the left, on top of the lean of a turn.</param>
 /// <param name="Stars">The ones that circle around its head.</param>
+/// <param name="Questions">Size of the <see cref="QuestionMarks"/> above its head: 0 = none, 1 = normal.</param>
 public readonly record struct TrickPose(
     double Pitch, double Riding, double Travel = 0, double Offset = 0, double Lift = 0, double Stretch = 1,
-    Spot Spot = default, SaddlePose Saddle = default, double Swerve = 0, double Lean = 0, Stars Stars = default);
+    Spot Spot = default, SaddlePose Saddle = default, double Swerve = 0, double Lean = 0, Stars Stars = default,
+    double Questions = 0);
 
 /// <summary>A place reached by hopping, so without turning the wheel.</summary>
 /// <param name="Ahead">In meters.</param>

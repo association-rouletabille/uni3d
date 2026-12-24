@@ -6,6 +6,7 @@ namespace Uni3D;
 /// "Huh?": it straightens up while braking, then it rolls back a little while the frame leans back
 /// under a level head. Right away, it cocks its head towards its shoulder, nose down, to look at you from
 /// under, like a dog trying to understand. The head wobbles before settling.
+/// Question marks pop up above it as it tilts, and shrink away as it straightens up.
 /// </summary>
 public sealed class Puzzled(double speed, double ridingPitch, double brakeDistance) : StandingTrick(speed, ridingPitch, brakeDistance)
 {
@@ -32,7 +33,8 @@ public sealed class Puzzled(double speed, double ridingPitch, double brakeDistan
             Pitch: Radians(_tuck) * look + lean,   // the saddle follows the frame: make up for its lean
             Roll: Radians(_tilt) * tilt,
             Side: _dodge * tilt,
-            Turn: -Radians(_turnIn) * look));
+            Turn: -Radians(_turnIn) * look),
+            Questions: tilt);   // so they wobble too
     }
 
     /// <summary>From 0 to 1 like a damped spring: too far, not far enough, then there.</summary>
