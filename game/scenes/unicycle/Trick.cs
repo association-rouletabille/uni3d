@@ -1,3 +1,5 @@
+using System;
+
 namespace Uni3D;
 
 /// <summary>
@@ -10,8 +12,28 @@ namespace Uni3D;
 /// <param name="Offset">Meters rolled straight ahead, away from the path.</param>
 /// <param name="Lift">Meters off the ground.</param>
 /// <param name="Stretch">Height of the wheel and frame: 1 = normal.</param>
+/// <param name="Spot">Where it hopped to, away from the path.</param>
+/// <param name="Saddle">What the saddle does on top of following the frame.</param>
 public readonly record struct TrickPose(
-    double Pitch, double Riding, double Travel = 0, double Offset = 0, double Lift = 0, double Stretch = 1);
+    double Pitch, double Riding, double Travel = 0, double Offset = 0, double Lift = 0, double Stretch = 1,
+    Spot Spot = default, SaddlePose Saddle = default);
+
+/// <summary>A place reached by hopping, so without turning the wheel.</summary>
+/// <param name="Ahead">In meters.</param>
+/// <param name="Side">In meters, left > 0.</param>
+/// <param name="Turn">In radians, left > 0.</param>
+public readonly record struct Spot(double Ahead, double Side, double Turn);
+
+/// <summary>The saddle moves like a head, with its nose at the front. Angles are in radians.</summary>
+/// <param name="Pitch">Nose down > 0, nose up &lt; 0.</param>
+/// <param name="Yaw">Looks left > 0, as when saying no.</param>
+/// <param name="Roll">Tilts towards its left shoulder > 0.</param>
+/// <param name="Side">Meters to the left.</param>
+/// <param name="Lift">Meters up. It never goes further than the springs allow.</param>
+/// <param name="Steady">Holds it at its height above the frame: 0 = bounces freely on its springs, 1 = not at all.</param>
+/// <param name="Turn">Turns left > 0 around the vertical, whatever its other angles. Yaw is around its own axis.</param>
+public readonly record struct SaddlePose(double Pitch = 0, double Yaw = 0, double Roll = 0, double Side = 0, double Lift = 0,
+    double Steady = 0, double Turn = 0);
 
 /// <summary>A movement written as a function of time. It starts and ends at riding speed.</summary>
 public abstract class Trick
@@ -32,4 +54,10 @@ public abstract class Trick
 
     /// <summary>From 0 to 1, starting and stopping gently.</summary>
     protected static double Ease(double u) => u * u * (3 - 2 * u);
+
+    /// <summary>0 until "start", 1 from "end" on, gently in between.</summary>
+    protected static double Ramp(double time, double start, double end) =>
+        Ease(Math.Clamp((time - start) / (end - start), 0, 1));
+
+    protected static double Radians(double degrees) => degrees * Math.PI / 180;
 }

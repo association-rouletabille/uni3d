@@ -5,7 +5,8 @@ namespace Uni3D;
 
 /// <summary>
 /// Rides its child <see cref="Unicycle"/> around a figure eight centered on this node, at constant speed,
-/// and does tricks on request: I = idle, H = hop.
+/// and does tricks on request: I = idle, H = hop, S = sad, E = excited, P = puzzled.
+/// The player sees these keys in scenes/ui/commands.tscn.
 ///
 /// A trick waits until the cranks are in the right position, plays once, then the ride resumes from
 /// where the trick left it.
@@ -27,6 +28,10 @@ public partial class Rider : Node3D
     /// <summary>How far the frame tips forward while rolling, in degrees per m/s.</summary>
     [Export(PropertyHint.Range, "0,15,0.5")]
     public float ForwardLean { get; set; } = 6f;
+
+    /// <summary>Meters to stop before a trick on the spot (all but idling), and to get back to speed after.</summary>
+    [Export(PropertyHint.Range, "0.1,1,0.05")]
+    public float BrakeDistance { get; set; } = 0.35f;
 
     [ExportGroup("Idle")]
 
@@ -60,17 +65,13 @@ public partial class Rider : Node3D
     [Export(PropertyHint.Range, "0.1,2,0.01")]
     public float HopBigHeight { get; set; } = 0.57f;
 
-    /// <summary>How much the wheel and frame squish and stretch: 0 = not at all, more than 1 = exaggerated.</summary>
+    /// <summary>How much the wheel and frame squish and stretch, also when excited: 0 = not at all, more than 1 = exaggerated.</summary>
     [Export(PropertyHint.Range, "0,2,0.05")]
     public float HopSquash { get; set; } = 1f;
 
     /// <summary>How far the frame tips forward while hopping, in degrees: 0 = upright.</summary>
     [Export(PropertyHint.Range, "0,15,0.5")]
     public float HopPitch { get; set; } = 0f;
-
-    /// <summary>Meters to stop before hopping, and to get back to speed after.</summary>
-    [Export(PropertyHint.Range, "0.1,1,0.05")]
-    public float HopBrakeDistance { get; set; } = 0.35f;
 
     private const double _gravity = 9.81;
 
@@ -93,7 +94,8 @@ public partial class Rider : Node3D
     public override void _UnhandledKeyInput(InputEvent @event)
     {
         // Ignored during a trick. While waiting for the cranks, the last key wins.
-        if (_trick == null && @event is InputEventKey { Pressed: true, Echo: false, Keycode: Key.I or Key.H } key)
+        if (_trick == null && @event is InputEventKey
+            { Pressed: true, Echo: false, Keycode: Key.I or Key.H or Key.S or Key.E or Key.P } key)
         {
             _requested = key.Keycode;
         }
@@ -129,13 +131,13 @@ public partial class Rider : Node3D
         if (_requested != Key.None && Speed > 0)
         {
             // Idling is centered on vertical cranks, one pedal at the bottom.
-            // Hopping needs them horizontal, once the unicycle has stopped.
-            double toStart = _requested == Key.I ? DistanceToCrank(0) : DistanceToCrank(Math.PI / 2, HopBrakeDistance);
+            // The other tricks need them horizontal, once the unicycle has stopped.
+            double toStart = _requested == Key.I ? DistanceToCrank(0) : DistanceToCrank(Math.PI / 2, BrakeDistance);
             if (toStart <= distance)
             {
                 left = seconds - toStart / Speed;
                 distance = toStart;
-                Start(_requested == Key.I ? NewIdle() : NewHop());
+                Start(NewTrick(_requested));
             }
         }
 
@@ -154,12 +156,21 @@ public partial class Rider : Node3D
         _trickPose = default;
     }
 
+    private Trick NewTrick(Key key) => key switch
+    {
+        Key.I => NewIdle(),
+        Key.S => new Sad(Speed, RidingPitch, BrakeDistance),
+        Key.E => new Excited(Speed, RidingPitch, BrakeDistance, HopSquash),
+        Key.P => new Puzzled(Speed, RidingPitch, BrakeDistance),
+        _ => NewHop(),
+    };
+
     private Idle NewIdle() => new(Speed, RidingPitch,
         travel: Mathf.DegToRad(IdleCrankTurn) * Unicycle.WheelR,
         lean: Mathf.DegToRad(IdleLean), pitch: Mathf.DegToRad(IdlePitch),
         IdleRoundTrips, IdleSwingTime);
 
-    private Hop NewHop() => new(Speed, RidingPitch, HopBrakeDistance, Mathf.DegToRad(HopPitch),
+    private Hop NewHop() => new(Speed, RidingPitch, BrakeDistance, Mathf.DegToRad(HopPitch),
         HopSmallHeight, HopBigHeight, HopSquash);
 
     /// <summary>Continue the trick. Returns the seconds left once it is over.</summary>
@@ -206,9 +217,12 @@ public partial class Rider : Node3D
 
         double heading = _path.Heading;
         Vector3 forward = new(-(float)Math.Sin(heading), 0, -(float)Math.Cos(heading));
-        _unicycle.Position = _path.Position + forward * (float)pose.Offset + Vector3.Up * (float)(rise + pose.Lift);
-        _unicycle.Rotation = new Vector3(0, (float)heading, (float)lean);
+        Vector3 left = new(forward.Z, 0, -forward.X);
+        _unicycle.Position = _path.Position + forward * (float)(pose.Offset + pose.Spot.Ahead) + left * (float)pose.Spot.Side
+            + Vector3.Up * (float)(rise + pose.Lift);
+        _unicycle.Rotation = new Vector3(0, (float)(heading + pose.Spot.Turn), (float)lean);
         _unicycle.Pitch = pose.Pitch;
         _unicycle.Stretch = pose.Stretch;
+        _unicycle.Saddle = pose.Saddle;
     }
 }

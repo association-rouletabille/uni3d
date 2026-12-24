@@ -1,0 +1,85 @@
+[gd_scene format=3]
+
+[sub_resource type="StyleBoxFlat" id="background"]
+content_margin_left = 8.0
+content_margin_top = 4.0
+content_margin_right = 8.0
+content_margin_bottom = 4.0
+bg_color = Color(0.15, 0.15, 0.15, 1)
+
+[node name="Commands" type="CanvasLayer"]
+
+[node name="Panel" type="PanelContainer" parent="."]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+grow_horizontal = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("background")
+
+[node name="Keys" type="GridContainer" parent="Panel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 0
+columns = 2
+
+[node name="IdleKey" type="Label" parent="Panel/Keys"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.941, 0.706, 0.118, 1)
+theme_override_font_sizes/font_size = 14
+text = "I"
+horizontal_alignment = 1
+
+[node name="Idle" type="Label" parent="Panel/Keys"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "Idle"
+
+[node name="HopKey" type="Label" parent="Panel/Keys"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.941, 0.706, 0.118, 1)
+theme_override_font_sizes/font_size = 14
+text = "H"
+horizontal_alignment = 1
+
+[node name="Hop" type="Label" parent="Panel/Keys"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "Hop"
+
+[node name="SadKey" type="Label" parent="Panel/Keys"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.941, 0.706, 0.118, 1)
+theme_override_font_sizes/font_size = 14
+text = "S"
+horizontal_alignment = 1
+
+[node name="Sad" type="Label" parent="Panel/Keys"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "Sad"
+
+[node name="ExcitedKey" type="Label" parent="Panel/Keys"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.941, 0.706, 0.118, 1)
+theme_override_font_sizes/font_size = 14
+text = "E"
+horizontal_alignment = 1
+
+[node name="Excited" type="Label" parent="Panel/Keys"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "Excited"
+
+[node name="PuzzledKey" type="Label" parent="Panel/Keys"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.941, 0.706, 0.118, 1)
+theme_override_font_sizes/font_size = 14
+text = "P"
+horizontal_alignment = 1
+
+[node name="Puzzled" type="Label" parent="Panel/Keys"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "Puzzled"

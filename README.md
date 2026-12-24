@@ -130,7 +130,7 @@ uni3d/
     ├── modeling/          OpenSCAD-style C# modeling library (Scad, Shape, ShapeModel)
     ├── scenes/            .tscn scenes, with their scripts alongside
     │   ├── main.tscn      entry scene
-    │   ├── ui/            2D overlays (build version and FPS, loaded in every scene)
+    │   ├── ui/            2D overlays (build version and FPS in every scene, commands in the main one)
     │   └── unicycle/      the main character (Unicycle.cs = the model)
     ├── shaders/           toon shading, outlines, procedural texture shaders
     ├── materials/         .tres materials and procedural texture resources

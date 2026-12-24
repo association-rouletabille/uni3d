@@ -2,6 +2,7 @@
 
 [ext_resource type="PackedScene" path="res://scenes/unicycle/unicycle.tscn" id="1"]
 [ext_resource type="Script" uid="uid://bfglh05k5aixi" path="res://scenes/unicycle/Rider.cs" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/ui/commands.tscn" id="3"]
 
 [sub_resource type="ProceduralSkyMaterial" id="sky_material"]
 
@@ -35,3 +36,5 @@ SaddleBounceFrequency = 6.0
 [node name="Camera3D" type="Camera3D" parent="." unique_id=2000332227]
 transform = Transform3D(1, 0, 0, 0, 0.9505, 0.3107, 0, -0.3107, 0.9505, 0, 2.2, 5.2)
 fov = 37.1
+
+[node name="Commands" parent="." instance=ExtResource("3")]

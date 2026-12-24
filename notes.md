@@ -119,6 +119,7 @@ Notes:
 - [ ] Balance / control model (lean to accelerate? pedal torque? auto-balance assist?)
 - [x] Idle trick (I key): waits for vertical cranks, then flows into and out of the ride (`Rider.cs`, `Idle.cs`)
 - [x] Hop trick (H key): brakes to stop on horizontal cranks, two small hops, a big one (`Hop.cs`)
+- [x] Moods, on the spot like the hop: sad (S key, `Sad.cs`), excited (E key, `Excited.cs`), puzzled (P key, `Puzzled.cs`). The saddle acts as the head (`SaddlePose`)
 - [x] Squash & stretch of the wheel and frame, volume preserving (`Unicycle.Stretch`), written as curves in the hop
 - [ ] Camera follow
 
