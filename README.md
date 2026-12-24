@@ -42,4 +42,5 @@ The first launch takes a few seconds longer: it builds the models and saves them
 
 - [CONTRIBUTING.md](CONTRIBUTING.md): ground rules, conventions, release builds, updating Godot and .NET
 - [docs/architecture.md](docs/architecture.md): how the project is organized, how it works, and why
+- [docs/video.md](docs/video.md): how to make the video of all the tricks
 - [notes.md](notes.md): vision, todos, ideas, open questions and references

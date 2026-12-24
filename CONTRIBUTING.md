@@ -103,7 +103,8 @@ The frame rate is shown below it.
 
 ## Updating Godot and .NET
 
-When upgrading Godot, change the version in `build.yml`, `build.ps1`, `game/Uni3D.csproj`, `README.md` and this file.
+When upgrading Godot, change the version in `build.yml`, `build.ps1`, `video/film.ps1`, `game/Uni3D.csproj`,
+`README.md` and this file.
 
 Every month, Dependabot (`.github/dependabot.yml`) opens pull requests for new .NET 10 SDKs, which bring the
 matching runtime, and for new versions of the GitHub actions. After merging an SDK update, install that SDK

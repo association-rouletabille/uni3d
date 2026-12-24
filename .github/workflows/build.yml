@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # Keep in sync with build.ps1, README.md, CONTRIBUTING.md and Godot.NET.Sdk in game/Uni3D.csproj
+  # Keep in sync with build.ps1, video/film.ps1, README.md, CONTRIBUTING.md and Godot.NET.Sdk in game/Uni3D.csproj
   GODOT_VERSION: 4.8-stable
 
 jobs:

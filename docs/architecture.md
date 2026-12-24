@@ -12,6 +12,7 @@ uni3d/
 ├── .github/               GitHub build workflow and Dependabot updates
 ├── build.ps1              exports the game to build/
 ├── docs/                  this file, and the material the unicycle is based on
+├── video/                 films all the tricks, see [video.md](video.md)
 └── game/                  Godot project (res://)
     ├── project.godot
     ├── Uni3D.csproj, .sln  C# project (the .sln is required to export)
@@ -76,7 +77,7 @@ Everything is in `game/scenes/unicycle/`:
 | H | `Hop.cs` | two small hops, then a big one, on horizontal cranks |
 | S | `Sad.cs` | slumps and shakes its head |
 | E | `Excited.cs` | bounces around like a puppy |
-| P | `Puzzled.cs` | leans back and cocks its head |
+| P | `Puzzled.cs` | leans back and cocks its head, under a fan of question marks (`QuestionMarks.cs`) |
 | D | `Dizzy.cs` | stops dead, then zigzags under a ring of stars that pop out of white bubbles (`StarRing.cs`) |
 
 The real unicycle it is based on, with its dimensions and sources, is in [notes.md](../notes.md#references).
