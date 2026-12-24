@@ -86,12 +86,14 @@ public partial class Rider : Node3D
     private readonly FigureEight _path = new();
     private readonly StarRing _stars = new() { Name = "Stars" };
     private readonly QuestionMarks _questions = new() { Name = "Questions" };
-    private Unicycle _unicycle = null!;
+    private Unicycle? _unicycle;    // null until _Ready
     private double _speed;          // m/s, while riding
     private Key _requested;         // key of the trick waiting for the cranks, or None
     private Trick? _trick;          // null while riding
     private double _trickTime;      // seconds since it started
     private TrickPose _trickPose;
+
+    private Unicycle Unicycle => _unicycle.Require();
 
     private double RidingPitch => Mathf.DegToRad(ForwardLean * TrickSpeed);
 
@@ -102,7 +104,7 @@ public partial class Rider : Node3D
         AddChild(_questions);
         _speed = Speed;
         Ride(0);
-        _unicycle.Pose(0);
+        Unicycle.Pose(0);
     }
 
     public override void _UnhandledKeyInput(InputEvent @event)
@@ -134,10 +136,10 @@ public partial class Rider : Node3D
             Ride(left);
         }
 
-        _unicycle.Pose(delta);
+        Unicycle.Pose(delta);
         TrickPose shown = _trick == null ? default : _trickPose;
-        _stars.Pose(shown.Stars, _unicycle.Head);
-        _questions.Pose(shown.Questions, _unicycle.Head);
+        _stars.Pose(shown.Stars, Unicycle.Head);
+        _questions.Pose(shown.Questions, Unicycle.Head);
     }
 
     /// <summary>Follow the path. Returns the seconds left if a trick starts before the end.</summary>
@@ -173,7 +175,7 @@ public partial class Rider : Node3D
 
         _path.Size = Size;
         _path.Advance(distance);
-        _unicycle.Roll(distance);
+        Unicycle.Roll(distance);
         Place(new TrickPose(RidingPitch, Riding: 1));
         return left;
     }
@@ -208,12 +210,12 @@ public partial class Rider : Node3D
     private double Perform(double seconds)
     {
         _trickTime += seconds;
-        TrickPose pose = _trick!.At(_trickTime);
+        TrickPose pose = _trick.Require().At(_trickTime);
         double travel = pose.Travel - _trickPose.Travel;
         double ahead = travel + pose.Offset - _trickPose.Offset;
         // Away from the path, a turn is longer on the outside and shorter on the inside.
         _path.Advance(travel / (1 - _path.Curvature * pose.Swerve));
-        _unicycle.Roll(Math.CopySign(double.Hypot(ahead, pose.Swerve - _trickPose.Swerve), ahead));
+        Unicycle.Roll(Math.CopySign(double.Hypot(ahead, pose.Swerve - _trickPose.Swerve), ahead));
         _trickPose = pose;
         Place(pose);
 
@@ -235,7 +237,7 @@ public partial class Rider : Node3D
     private double DistanceToCrank(double angle, double early = 0)
     {
         // Rolling forward makes the angle decrease, and the two cranks are half a turn apart.
-        double turn = (_unicycle.CrankAngle - angle - early / Unicycle.WheelR) % Math.PI;
+        double turn = (Unicycle.CrankAngle - angle - early / Unicycle.WheelR) % Math.PI;
         return (turn < 0 ? turn + Math.PI : turn) * Unicycle.WheelR;
     }
 
@@ -252,11 +254,11 @@ public partial class Rider : Node3D
         double heading = _path.Heading;
         Vector3 forward = new(-(float)Math.Sin(heading), 0, -(float)Math.Cos(heading));
         Vector3 left = new(forward.Z, 0, -forward.X);
-        _unicycle.Position = _path.Position + forward * (float)(pose.Offset + pose.Spot.Ahead) + left * (float)(pose.Spot.Side + pose.Swerve)
+        Unicycle.Position = _path.Position + forward * (float)(pose.Offset + pose.Spot.Ahead) + left * (float)(pose.Spot.Side + pose.Swerve)
             + Vector3.Up * (float)(rise + pose.Lift);
-        _unicycle.Rotation = new Vector3(0, (float)(heading + pose.Spot.Turn), (float)lean);
-        _unicycle.Pitch = pose.Pitch;
-        _unicycle.Stretch = pose.Stretch;
-        _unicycle.Saddle = pose.Saddle;
+        Unicycle.Rotation = new Vector3(0, (float)(heading + pose.Spot.Turn), (float)lean);
+        Unicycle.Pitch = pose.Pitch;
+        Unicycle.Stretch = pose.Stretch;
+        Unicycle.Saddle = pose.Saddle;
     }
 }

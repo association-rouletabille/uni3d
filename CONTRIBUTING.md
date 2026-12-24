@@ -38,6 +38,17 @@ Winget only creates the shorter `godot` and `godot_console` commands when it run
 Without them, use the full names: `Godot_v4.8-stable_mono_win64` (editor) and
 `Godot_v4.8-stable_mono_win64_console` (same, with output in the terminal).
 
+## Tests
+
+```powershell
+dotnet test --project tests/Uni3D.Tests.csproj
+```
+
+The tests in `tests/` use [xUnit v3](https://xunit.net/) and run without Godot. They can use its math types, such as
+`Vector3`, but not nodes, meshes or anything else that needs the engine.
+
+The versions of the NuGet packages are all in `Directory.Packages.props`.
+
 ## Building a Windows release
 
 ### 1. Install the C++ build tools (once)
@@ -93,8 +104,8 @@ Players don't need Godot or .NET installed.
 
 ## Builds on GitHub
 
-`.github/workflows/build.yml` runs `build.ps1` in release mode on every push to `main` and every pull
-request. You can also start it by hand from the **Actions** tab. To get the game, open a run and use
+`.github/workflows/build.yml` runs the tests, then `build.ps1` in release mode, on every push to `main` and every
+pull request. You can also start it by hand from the **Actions** tab. To get the game, open a run and use
 the download link in its summary (you must be signed in to GitHub, and the link expires).
 
 The bottom right corner of the game shows its build: UTC build date and commit, such as
@@ -107,5 +118,5 @@ When upgrading Godot, change the version in `build.yml`, `build.ps1`, `video/fil
 `README.md` and this file.
 
 Every month, Dependabot (`.github/dependabot.yml`) opens pull requests for new .NET 10 SDKs, which bring the
-matching runtime, and for new versions of the GitHub actions. After merging an SDK update, install that SDK
-locally too: `global.json` sets the minimum version. Dependabot does not update Godot or move to .NET 11.
+matching runtime, and for new versions of the GitHub actions and NuGet packages. After merging an SDK update, install
+that SDK locally too: `global.json` sets the minimum version. Dependabot does not update Godot or move to .NET 11.

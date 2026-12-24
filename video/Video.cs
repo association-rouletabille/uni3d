@@ -289,7 +289,7 @@ public partial class Video : Node
         {
             // Room left on each side, in % of the height of the view. Less than 0 = cut off.
             View view = stage.View;
-            Rect2 seen = stage.Covered!.Value;
+            Rect2 seen = stage.Covered.Require();
             float[] room =
             [
                 view.HalfWidth + seen.Position.X, view.HalfWidth - seen.End.X,     // left, right

@@ -47,7 +47,7 @@ public partial class StarRing : ShapeModel
         base._Ready();
         foreach (string name in Enumerable.Range(0, _starCount).Select(StarName).Concat(_bubbles.Select((_, i) => BubbleName(i))))
         {
-            Node3D part = GetPart(name)!;
+            Node3D part = GetPart(name).Require();
             part.Visible = false;
             Skin(part).CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;   // they only exist in its head
         }
@@ -90,7 +90,7 @@ public partial class StarRing : ShapeModel
 
     private void Show(string name, Vector3 position, Basis basis, double size, double fade)
     {
-        Node3D part = GetPart(name)!;
+        Node3D part = GetPart(name).Require();
         part.Visible = size > 0 && fade < 1;
         if (part.Visible)
         {

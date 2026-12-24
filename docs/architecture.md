@@ -11,7 +11,9 @@ in git and, ideally, that a human can read and edit (like a POV-Ray scene).
 uni3d/
 ├── .github/               GitHub build workflow and Dependabot updates
 ├── build.ps1              exports the game to build/
+├── Directory.Packages.props  versions of the NuGet packages
 ├── docs/                  this file, and the material the unicycle is based on
+├── tests/                 unit tests, which run without Godot
 ├── video/                 films all the tricks, see [video.md](video.md)
 └── game/                  Godot project (res://)
     ├── project.godot

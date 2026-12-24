@@ -33,7 +33,7 @@ public partial class QuestionMarks : ShapeModel
     public override void _Ready()
     {
         base._Ready();
-        Node3D marks = GetPart("marks")!;
+        Node3D marks = GetPart("marks").Require();
         marks.Visible = false;
         marks.GetChild<GeometryInstance3D>(0).CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;   // they only exist in its head
     }
@@ -43,7 +43,7 @@ public partial class QuestionMarks : ShapeModel
     /// <param name="head">The middle of the saddle.</param>
     public void Pose(double size, Transform3D head)
     {
-        Node3D marks = GetPart("marks")!;
+        Node3D marks = GetPart("marks").Require();
         marks.Visible = size > 0;
         if (!marks.Visible)
         {

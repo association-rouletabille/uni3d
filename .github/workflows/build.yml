@@ -32,6 +32,10 @@ jobs:
         with:
           global-json-file: global.json
 
+      # They don't need Godot, so run them before downloading it.
+      - name: Run the tests
+        run: dotnet test --project tests/Uni3D.Tests.csproj
+
       - name: Restore Godot from the cache
         id: godot-cache
         uses: actions/cache@v6

@@ -32,3 +32,18 @@ updates:
       # One pull request for all of them
       actions:
         patterns: ["*"]
+
+  # The NuGet packages in Directory.Packages.props
+  - package-ecosystem: nuget
+    # Dependabot needs a folder with a project in it. From there, it finds Directory.Packages.props by itself.
+    directory: /tests
+    schedule:
+      interval: monthly
+    # Skip versions released less than 14 days ago
+    cooldown:
+      default-days: 14
+    commit-message:
+      prefix: chore
+    ignore:
+      # Used by the game, which the tests reference. Upgrading Godot is done by hand.
+      - dependency-name: "Godot*"
