@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -19,6 +20,19 @@ public partial class Loading : CanvasLayer
     public string Scene { get; set; } = "";
 
     public override async void _Ready()
+    {
+        try
+        {
+            await Open();
+        }
+        catch (Exception e)
+        {
+            // Godot would only log it, and leave this screen up forever.
+            OS.Crash($"The game can't start. {e}");
+        }
+    }
+
+    private async Task Open()
     {
         Hide();
         SceneTree tree = GetTree();
