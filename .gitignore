@@ -4,6 +4,9 @@
 # Exported builds
 build/
 
+# Screenshots and videos (too large for the repo)
+screenshots/
+
 # Blender backups
 *.blend1
 *.blend2
