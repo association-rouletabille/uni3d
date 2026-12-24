@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # Keep in sync with build.ps1, README.md and Godot.NET.Sdk in game/Uni3D.csproj
+  # Keep in sync with build.ps1, README.md, CONTRIBUTING.md and Godot.NET.Sdk in game/Uni3D.csproj
   GODOT_VERSION: 4.8-stable
 
 jobs:
@@ -41,7 +41,7 @@ jobs:
             ~/AppData/Roaming/Godot/export_templates
           key: godot-${{ env.GODOT_VERSION }}-mono-windows-x86_64
 
-      # Same steps as in README.md. The templates are a 1.1 GB download, of which about 200 MB is kept.
+      # Same steps as in CONTRIBUTING.md. The templates are a 1.1 GB download, of which about 200 MB is kept.
       - name: Download Godot and its export templates
         if: steps.godot-cache.outputs.cache-hit != 'true'
         run: |
