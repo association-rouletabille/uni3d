@@ -18,7 +18,7 @@ uni3d/
 └── game/                  Godot project (res://)
     ├── project.godot
     ├── Uni3D.csproj, .sln  C# project (the .sln is required to export)
-    ├── export_presets.cfg Windows export settings
+    ├── export_presets.cfg Windows, Linux and macOS export settings
     ├── modeling/          OpenSCAD-style C# modeling library (Scad, Shape, ShapeModel, MeshCache)
     ├── scenes/            .tscn scenes, with their scripts alongside
     │   ├── main.tscn      main scene, opened by ui/loading.tscn once its models are built

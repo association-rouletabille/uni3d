@@ -18,12 +18,59 @@ env:
   # Keep in sync with build.ps1, video/film.ps1, README.md, CONTRIBUTING.md and Godot.NET.Sdk in game/Uni3D.csproj
   GODOT_VERSION: 4.8-stable
 
+defaults:
+  run:
+    shell: pwsh
+
 jobs:
-  windows:
-    name: Windows x86_64 (release)
-    # Comes with the Visual Studio 2022 C++ tools that Native AOT needs.
-    runs-on: windows-2022
+  build:
+    name: ${{ matrix.name }} (release)
+    # Native AOT can't compile for another system, so each one has its own runner.
+    # They all come with the C++ tools that it needs.
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
+
+    strategy:
+      # A failure on one system says nothing about the others: let them finish.
+      fail-fast: false
+      matrix:
+        # editor         end of the name of Godot's download
+        # editor-folder  where the program is in that download
+        # templates      the export templates to keep, and templates-folder where Godot looks for them
+        # game           what to upload
+        include:
+          - name: Windows x86_64
+            runner: windows-2022
+            editor: mono_win64
+            editor-folder: Godot_v*
+            templates: windows_*_x86_64*
+            templates-folder: ~/AppData/Roaming/Godot/export_templates
+            executable: Uni3D.exe
+            game: build/
+            how-to-run: Unzip it, then run `Uni3D.exe`.
+
+          - name: Linux x86_64
+            runner: ubuntu-24.04
+            editor: mono_linux_x86_64
+            editor-folder: Godot_v*
+            templates: linux_*.x86_64
+            templates-folder: ~/.local/share/godot/export_templates
+            executable: Uni3D.x86_64
+            game: Uni3D-linux-x86_64.tar.gz
+            how-to-run: Extract it with `tar -xf Uni3D-linux-x86_64.tar.gz`, then run `Uni3D/Uni3D.x86_64`.
+
+          # One app for both Apple Silicon and Intel
+          - name: macOS universal
+            runner: macos-26
+            editor: mono_macos.arm64
+            editor-folder: Godot_mono.app/Contents/MacOS
+            templates: macos.zip
+            templates-folder: ~/Library/Application Support/Godot/export_templates
+            executable: Uni3D.app/Contents/MacOS/Uni3D
+            game: Uni3D-macos-universal.zip
+            how-to-run: >-
+              Unzip it, run `xattr -dr com.apple.quarantine Uni3D.app` in a terminal, then open `Uni3D.app`.
+              Without that command, macOS blocks the game because it isn't notarized by Apple.
 
     steps:
       - uses: actions/checkout@v7
@@ -42,20 +89,24 @@ jobs:
         with:
           path: |
             ${{ runner.temp }}/godot
-            ~/AppData/Roaming/Godot/export_templates
-          key: godot-${{ env.GODOT_VERSION }}-mono-windows-x86_64
+            ${{ matrix.templates-folder }}
+          key: godot-${{ env.GODOT_VERSION }}-${{ matrix.editor }}
 
-      # Same steps as in CONTRIBUTING.md. The templates are a 1.1 GB download, of which about 200 MB is kept.
+      # The templates are a 1.1 GB download, of which only those of this system are kept.
       - name: Download Godot and its export templates
         if: steps.godot-cache.outputs.cache-hit != 'true'
+        env:
+          EDITOR: ${{ matrix.editor }}
+          TEMPLATES: ${{ matrix.templates }}
+          TEMPLATES_FOLDER: ${{ matrix.templates-folder }}
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           $url = "https://github.com/godotengine/godot/releases/download/$env:GODOT_VERSION"
-          $sums = curl.exe -sSL --fail --retry 3 "$url/SHA512-SUMS.txt"
+          $sums = curl -sSL --fail --retry 3 "$url/SHA512-SUMS.txt"
 
           function Get-Verified([string]$file) {
               $path = Join-Path $env:RUNNER_TEMP $file
-              curl.exe -sSL --fail --retry 3 -o $path "$url/$file"
+              curl -sSL --fail --retry 3 -o $path "$url/$file"
               $line = $sums | Select-String -SimpleMatch $file | Select-Object -First 1
               if (-not $line) { throw "No checksum published for $file" }
               $expected = ($line.Line -split '\s+')[0]
@@ -63,37 +114,74 @@ jobs:
               $path
           }
 
-          $tar = "$env:SystemRoot\System32\tar.exe"
+          # .NET extracts zip files the same way on every system, and keeps the programs executable.
+          $zip = Get-Verified "Godot_v${env:GODOT_VERSION}_$env:EDITOR.zip"
+          [IO.Compression.ZipFile]::ExtractToDirectory($zip, (Join-Path $env:RUNNER_TEMP 'godot'))
 
-          $godot = Join-Path $env:RUNNER_TEMP 'godot'
-          New-Item -ItemType Directory -Force $godot | Out-Null
-          $zip = Get-Verified "Godot_v${env:GODOT_VERSION}_mono_win64.zip"
-          & $tar -xf $zip -C $godot --strip-components=1
-
-          $templates = "$env:APPDATA\Godot\export_templates\$($env:GODOT_VERSION -replace '-', '.').mono"
-          New-Item -ItemType Directory -Force $templates | Out-Null
+          $version = "$($env:GODOT_VERSION -replace '-', '.').mono"
+          $templates = New-Item -ItemType Directory -Force ($env:TEMPLATES_FOLDER -replace '^~', $HOME) -Name $version
           $tpz = Get-Verified "Godot_v${env:GODOT_VERSION}_mono_export_templates.tpz"
-          & $tar -xf $tpz -C $templates --strip-components=1 "templates/version.txt" "templates/windows_*_x86_64*"
+          $archive = [IO.Compression.ZipFile]::OpenRead($tpz)
+          foreach ($entry in $archive.Entries) {
+              if ($entry.Name -eq 'version.txt' -or $entry.Name -like $env:TEMPLATES) {
+                  [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, (Join-Path $templates $entry.Name), $true)
+              }
+          }
+          $archive.Dispose()
 
           Remove-Item $zip, $tpz
 
       - name: Add Godot to PATH
-        run: Join-Path $env:RUNNER_TEMP 'godot' | Add-Content $env:GITHUB_PATH
+        env:
+          EDITOR_FOLDER: ${{ matrix.editor-folder }}
+        run: (Resolve-Path "$env:RUNNER_TEMP/godot/$env:EDITOR_FOLDER").Path | Add-Content $env:GITHUB_PATH
 
       - name: Build
         run: ./build.ps1
+
+      # AOT can break code that works in the editor. Without a screen, this only checks that the game loads and runs.
+      - name: Check that the game starts
+        timeout-minutes: 3
+        env:
+          EXECUTABLE: ${{ matrix.executable }}
+        run: |
+          & "build/$env:EXECUTABLE" --headless --quit-after 300 2>&1 | Tee-Object -Variable log
+          if ($LASTEXITCODE -ne 0) { throw "The game stopped with exit code $LASTEXITCODE" }
+          if ($log -match 'ERROR:') { throw 'The game logged errors: see above.' }
+
+      # GitHub's own zip files lose the permission to execute the game, so Linux and macOS get an archive made here.
+      - name: Package the game (Linux)
+        if: runner.os == 'Linux'
+        env:
+          GAME: ${{ matrix.game }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          tar -czf $env:GAME --transform 's|^build|Uni3D|' build
+
+      - name: Package the game (macOS)
+        if: runner.os == 'macOS'
+        env:
+          GAME: ${{ matrix.game }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          codesign --verify --deep --strict --verbose=2 build/Uni3D.app
+          ditto -c -k --keepParent build/Uni3D.app $env:GAME
 
       - name: Upload the game
         id: upload
         uses: actions/upload-artifact@v7
         with:
+          # Only for Windows: the others are named after their file.
           name: Uni3D-windows-x86_64
-          path: build/
+          path: ${{ matrix.game }}
+          archive: ${{ runner.os == 'Windows' }}
           if-no-files-found: error
 
       - name: Add the download link to the run summary
         env:
+          NAME: ${{ matrix.name }}
+          HOW_TO_RUN: ${{ matrix.how-to-run }}
           ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
         run: |
-          "### [Download Uni3D for Windows]($env:ARTIFACT_URL)`n`nUnzip it, then run ``Uni3D.exe``." |
+          "### [Download Uni3D for $env:NAME]($env:ARTIFACT_URL)`n`n$env:HOW_TO_RUN" |
               Add-Content $env:GITHUB_STEP_SUMMARY

@@ -102,11 +102,26 @@ AOT can break code that relies on reflection, so test the exported game, not jus
 To share the game, send the whole `build/` folder: the `.exe` needs the files next to it.
 Players don't need Godot or .NET installed.
 
+### On Linux and macOS
+
+`build.ps1` also runs there, in [PowerShell 7](https://learn.microsoft.com/powershell/), and exports the game for the
+system it runs on: Native AOT can't compile for another one. It needs the same Godot version and export templates, plus:
+
+| | C++ tools | Godot command in the `PATH` | Result in `build/` |
+|---|---|---|---|
+| Linux | `clang` and `zlib1g-dev` | `Godot_v4.8-stable_mono_linux.x86_64` | `Uni3D.x86_64` and the files next to it |
+| macOS | Xcode command line tools | `Godot`, in `Godot_mono.app/Contents/MacOS` | `Uni3D.app`, for Apple Silicon and Intel |
+
 ## Builds on GitHub
 
 `.github/workflows/build.yml` runs the tests, then `build.ps1` in release mode, on every push to `main` and every
-pull request. You can also start it by hand from the **Actions** tab. To get the game, open a run and use
-the download link in its summary (you must be signed in to GitHub, and the link expires).
+pull request. It does so on Windows, Linux and macOS, then checks that each game starts. You can also start it by hand
+from the **Actions** tab. To get the game, open a run and use the download links in its summary (you must be signed in
+to GitHub, and the links expire).
+
+- **Linux**: the game needs glibc 2.38 or later (Ubuntu 24.04, Debian 13...), as it is built on Ubuntu 24.04.
+- **macOS**: the game isn't notarized, which takes a paid Apple developer account, so macOS blocks it once downloaded.
+  To allow it: `xattr -dr com.apple.quarantine Uni3D.app`
 
 The bottom right corner of the game shows its build: UTC build date and commit, such as
 `v2026-12-22+8e3185c1`. Builds made outside GitHub end in `+dev`.
