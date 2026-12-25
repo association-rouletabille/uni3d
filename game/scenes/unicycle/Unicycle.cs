@@ -154,9 +154,9 @@ public partial class Unicycle : ShapeModel
 		}
 		// Slows down as it gets close to the limit, instead of hitting it.
 		double bob = (1 - Saddle.Steady) * _maxBob * Math.Tanh((_saddleSway.Value - sway + _saddleBounce.Value - bounce + Saddle.Lift) / _maxBob);
-		Basis head = new Basis(Vector3.Up, (float)Saddle.Turn) * new Basis(Vector3.Right, -(float)(_saddlePitch.Value + Saddle.Pitch))
+		Basis head = new Basis(Vector3.Up, (float)Saddle.Turn) * new Basis(Vector3.Right, -(float)((1 - Saddle.Level) * _saddlePitch.Value + Saddle.Pitch))
 			* new Basis(Vector3.Back, (float)Saddle.Roll) * new Basis(Vector3.Up, (float)Saddle.Yaw);
-		Place("saddle", head, clamp + Vector3.Up * (float)bob + Vector3.Left * (float)Saddle.Side);
+		Place("saddle", head, clamp + Vector3.Up * (float)bob + Vector3.Left * (float)Saddle.Side + Vector3.Forward * (float)Saddle.Ahead);
 	}
 
 	private void Place(string part, Basis basis, Vector3 position)

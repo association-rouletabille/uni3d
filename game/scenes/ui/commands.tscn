@@ -95,3 +95,27 @@ horizontal_alignment = 1
 layout_mode = 2
 theme_override_font_sizes/font_size = 14
 text = "Dizzy"
+
+[node name="HardBrakeKey" type="Label" parent="Panel/Keys"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.941, 0.706, 0.118, 1)
+theme_override_font_sizes/font_size = 14
+text = "B"
+horizontal_alignment = 1
+
+[node name="HardBrake" type="Label" parent="Panel/Keys"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "Hard brake"
+
+[node name="RaceKey" type="Label" parent="Panel/Keys"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.941, 0.706, 0.118, 1)
+theme_override_font_sizes/font_size = 14
+text = "R"
+horizontal_alignment = 1
+
+[node name="Race" type="Label" parent="Panel/Keys"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "Race/Ride"

@@ -5,11 +5,11 @@ namespace Uni3D;
 
 /// <summary>
 /// Rides its child <see cref="Unicycle"/> around a figure eight centered on this node
-/// and does tricks on request: I = idle, H = hop, S = sad, E = excited, P = puzzled, D = dizzy.
-/// The player sees these keys in scenes/ui/commands.tscn.
+/// and does tricks on request: I = idle, H = hop, S = sad, E = excited, P = puzzled, D = dizzy,
+/// B = hard brake. R switches between riding and racing, at any time. The player sees these keys in scenes/ui/commands.tscn.
 ///
-/// A trick waits until the cranks are in the right position (dizzy starts anywhere), plays once, then
-/// the ride resumes from where the trick left it.
+/// A trick waits until the cranks are in the right position (dizzy and hard brake start at once), plays once,
+/// then the ride resumes from where the trick left it. A hard brake skids off the figure eight: the ride goes back to it.
 /// </summary>
 public partial class Rider : Node3D
 {
@@ -17,13 +17,17 @@ public partial class Rider : Node3D
     [Export(PropertyHint.Range, "1,10,0.1")]
     public float Size { get; set; } = 3f;
 
-    /// <summary>How fast it rides, in m/s. It changes neither the tricks nor how far the unicycle leans.</summary>
+    /// <summary>How fast it rides, in m/s. Of all the tricks, it only changes the hard brake.</summary>
     [Export(PropertyHint.Range, "0,5,0.1")]
     public float Speed { get; set; } = 2.2f;
 
+    /// <summary>The same when it races.</summary>
+    [Export(PropertyHint.Range, "0,8,0.1")]
+    public float RaceSpeed { get; set; } = 3.8f;
+
     /// <summary>
     /// How fast it goes when a trick starts and ends, in m/s. The ride slows down (or speeds up) to it just before.
-    /// The unicycle always leans as if it rode at this speed.
+    /// In a turn, the unicycle always leans as if it rode at this speed.
     /// </summary>
     [Export(PropertyHint.Range, "0.5,5,0.1")]
     public float TrickSpeed { get; set; } = 1.6f;
@@ -36,7 +40,11 @@ public partial class Rider : Node3D
     [Export(PropertyHint.Range, "0,15,0.5")]
     public float ForwardLean { get; set; } = 6f;
 
-    /// <summary>Meters to stop before a trick on the spot (all but idle and dizzy), and to get back to speed after.</summary>
+    /// <summary>The same at RaceSpeed, in degrees.</summary>
+    [Export(PropertyHint.Range, "0,45,0.5")]
+    public float RaceLean { get; set; } = 28f;
+
+    /// <summary>Meters to stop before a trick on the spot (all but idle, dizzy and hard brake), and to get back to speed after.</summary>
     [Export(PropertyHint.Range, "0.1,1,0.05")]
     public float BrakeDistance { get; set; } = 0.35f;
 
@@ -82,12 +90,15 @@ public partial class Rider : Node3D
 
     private const double _gravity = 9.81;
     private const double _acceleration = 2;   // m/s², between the speed of the ride and the speed of the tricks
+    private const double _maxTurnLean = Math.PI / 4;   // some turns are tight after a hard brake
 
-    private readonly FigureEight _path = new();
+    private readonly Trail _path = new();
     private readonly StarRing _stars = new() { Name = "Stars" };
     private readonly QuestionMarks _questions = new() { Name = "Questions" };
+    private readonly SkidMarks _skidMarks = new() { Name = "SkidMarks" };
     private Unicycle? _unicycle;    // null until _Ready
     private double _speed;          // m/s, while riding
+    private bool _racing;
     private Key _requested;         // key of the trick waiting for the cranks, or None
     private Trick? _trick;          // null while riding
     private double _trickTime;      // seconds since it started
@@ -95,13 +106,26 @@ public partial class Rider : Node3D
 
     private Unicycle Unicycle => _unicycle.Require();
 
+    /// <summary>How far the frame is tipped at the speed of the tricks, and up to Speed.</summary>
     private double RidingPitch => Mathf.DegToRad(ForwardLean * TrickSpeed);
+
+    /// <summary>How far the frame is tipped right now, while riding: more and more from Speed to RaceSpeed.</summary>
+    private double CurrentPitch => RaceSpeed > Speed
+        ? Mathf.Lerp(RidingPitch, Mathf.DegToRad(RaceLean), Mathf.SmoothStep(Speed, RaceSpeed, _speed))
+        : RidingPitch;
+
+    /// <summary>
+    /// How far it leans in the turn it is in. Balanced (LeanAmount = 1): gravity and centrifugal force line up with the frame.
+    /// </summary>
+    private double TurnLean => Math.Clamp(
+        LeanAmount * Math.Atan(TrickSpeed * TrickSpeed * _path.Curvature / _gravity), -_maxTurnLean, _maxTurnLean);
 
     public override void _Ready()
     {
         _unicycle = GetNode<Unicycle>("Unicycle");
         AddChild(_stars);
         AddChild(_questions);
+        AddChild(_skidMarks);
         _speed = Speed;
         Ride(0);
         Unicycle.Pose(0);
@@ -109,9 +133,17 @@ public partial class Rider : Node3D
 
     public override void _UnhandledKeyInput(InputEvent @event)
     {
+        if (@event is not InputEventKey { Pressed: true, Echo: false } key)
+        {
+            return;
+        }
+
+        if (key.Keycode == Key.R)
+        {
+            _racing = !_racing;   // during a trick, it shows once the ride resumes
+        }
         // Ignored during a trick. While waiting for the cranks, the last key wins.
-        if (_trick == null && @event is InputEventKey
-            { Pressed: true, Echo: false, Keycode: Key.I or Key.H or Key.S or Key.E or Key.P or Key.D } key)
+        else if (_trick == null && key.Keycode is Key.I or Key.H or Key.S or Key.E or Key.P or Key.D or Key.B)
         {
             _requested = key.Keycode;
         }
@@ -140,13 +172,15 @@ public partial class Rider : Node3D
         TrickPose shown = _trick == null ? default : _trickPose;
         _stars.Pose(shown.Stars, Unicycle.Head);
         _questions.Pose(shown.Questions, Unicycle.Head);
+        _skidMarks.Fade(delta);
     }
 
     /// <summary>Follow the path. Returns the seconds left if a trick starts before the end.</summary>
     private double Ride(double seconds)
     {
-        // Dizzy crashes without warning: it doesn't slow down first.
-        double target = _requested is Key.None or Key.D ? Speed : TrickSpeed;
+        // Dizzy crashes without warning, and a hard brake is sudden too: they don't slow down first.
+        bool atOnce = _requested is Key.D or Key.B;
+        double target = _requested != Key.None && !atOnce ? TrickSpeed : _racing ? RaceSpeed : Speed;
         bool ready = _speed == target;
         double change = Math.Min(Math.Abs(target - _speed) / _acceleration, seconds);   // in seconds
         double newSpeed = Mathf.MoveToward(_speed, target, _acceleration * seconds);
@@ -154,15 +188,15 @@ public partial class Rider : Node3D
         _speed = newSpeed;
 
         double left = 0;
-        if (_requested == Key.D || (_requested != Key.None && ready))
+        if (atOnce || (_requested != Key.None && ready))
         {
             // Idling is centered on vertical cranks, one pedal at the bottom.
-            // Dizzy starts right away, in any position.
+            // Dizzy and hard brake start right away, in any position.
             // The other tricks need them horizontal, once the unicycle has stopped.
             double toStart = _requested switch
             {
                 Key.I => DistanceToCrank(0),
-                Key.D => 0,
+                Key.D or Key.B => 0,
                 _ => DistanceToCrank(Math.PI / 2, BrakeDistance),
             };
             if (toStart <= distance)
@@ -176,7 +210,7 @@ public partial class Rider : Node3D
         _path.Size = Size;
         _path.Advance(distance);
         Unicycle.Roll(distance);
-        Place(new TrickPose(RidingPitch, Riding: 1));
+        Place(new TrickPose(CurrentPitch, Riding: 1));
         return left;
     }
 
@@ -186,6 +220,11 @@ public partial class Rider : Node3D
         _trick = trick;
         _trickTime = 0;
         _trickPose = default;
+        if (trick is HardBrake brake)
+        {
+            _skidMarks.Begin(_path.Position, _path.Heading);
+            _path.Skid(brake.SkidDistance);
+        }
     }
 
     private Trick NewTrick(Key key) => key switch
@@ -194,7 +233,8 @@ public partial class Rider : Node3D
         Key.S => new Sad(TrickSpeed, RidingPitch, BrakeDistance),
         Key.E => new Excited(TrickSpeed, RidingPitch, BrakeDistance, HopSquash),
         Key.P => new Puzzled(TrickSpeed, RidingPitch, BrakeDistance),
-        Key.D => new Dizzy(TrickSpeed, RidingPitch),
+        Key.D => new Dizzy(TrickSpeed, RidingPitch, CurrentPitch),
+        Key.B => new HardBrake(_speed, CurrentPitch, TurnLean, TrickSpeed, RidingPitch, BrakeDistance),
         _ => NewHop(),
     };
 
@@ -212,10 +252,14 @@ public partial class Rider : Node3D
         _trickTime += seconds;
         TrickPose pose = _trick.Require().At(_trickTime);
         double travel = pose.Travel - _trickPose.Travel;
-        double ahead = travel + pose.Offset - _trickPose.Offset;
+        double ahead = travel + pose.Offset - _trickPose.Offset - (pose.Skid - _trickPose.Skid);
         // Away from the path, a turn is longer on the outside and shorter on the inside.
         _path.Advance(travel / (1 - _path.Curvature * pose.Swerve));
         Unicycle.Roll(Math.CopySign(double.Hypot(ahead, pose.Swerve - _trickPose.Swerve), ahead));
+        if (pose.Skid > _trickPose.Skid)
+        {
+            _skidMarks.Grow(pose.Skid);
+        }
         _trickPose = pose;
         Place(pose);
 
@@ -244,8 +288,7 @@ public partial class Rider : Node3D
     /// <summary>Put the unicycle in this pose, at its place on the path.</summary>
     private void Place(TrickPose pose)
     {
-        // Balanced turn (LeanAmount = 1): gravity and centrifugal force line up with the frame.
-        double lean = pose.Riding * LeanAmount * Math.Atan(TrickSpeed * TrickSpeed * _path.Curvature / _gravity) + pose.Lean;
+        double lean = pose.Riding * TurnLean + pose.Lean;
 
         // The unicycle's origin is where the tire touches the ground, so leaning pivots around that
         // point. The tire is round: without raising it a little, its side would sink into the ground.

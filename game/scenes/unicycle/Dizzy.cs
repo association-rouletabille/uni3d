@@ -7,9 +7,10 @@ namespace Uni3D;
 /// Stars pop out at once and circle around its head. It sways on the spot, then zigzags along the path like
 /// a drunk, very slowly at first, then faster and faster. The stars fade out as it gets back to riding.
 /// </summary>
-/// <param name="speed">Riding speed before and after, in m/s.</param>
-/// <param name="ridingPitch">How far the frame is tipped before and after, in radians.</param>
-public sealed class Dizzy(double speed, double ridingPitch) : Trick
+/// <param name="speed">Riding speed after, in m/s.</param>
+/// <param name="ridingPitch">How far the frame is tipped after, in radians.</param>
+/// <param name="startPitch">And before.</param>
+public sealed class Dizzy(double speed, double ridingPitch, double startPitch) : Trick
 {
     // The crash
     private const double _rebound = 0.30;       // meters thrown back
@@ -63,7 +64,7 @@ public sealed class Dizzy(double speed, double ridingPitch) : Trick
         double loll = Math.Tau * time / _lollPeriod;
 
         return new TrickPose(
-            Mix(ridingPitch, 0, stopped) + Radians(crash) + Radians(_reel) * Math.Sin(0.8 * swing) * dizzy,
+            Mix(time < _setOff ? startPitch : ridingPitch, 0, stopped) + Radians(crash) + Radians(_reel) * Math.Sin(0.8 * swing) * dizzy,
             Riding: 1 - stopped,
             Travel: along - _rebound * ThrownBack(time),
             Stretch: 1 + squeezed,

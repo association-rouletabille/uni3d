@@ -12,12 +12,9 @@ namespace Uni3D;
 /// <param name="standingPitch">How far the frame is tipped once stopped.</param>
 public abstract class StandingTrick(double speed, double ridingPitch, double brakeDistance, double standingPitch = 0) : Trick
 {
-    private const double _maxBrakeTime = 0.6;  // seconds, for very slow rides
     private const double _brakeTip = 5 * Math.PI / 180;   // the frame tips back this much more while braking
-    private const double _startTip = 4 * Math.PI / 180;    // and forward while speeding up
 
-    // Twice the time it takes at full speed: a constant deceleration.
-    private readonly double _brakeTime = Math.Min(2 * brakeDistance / speed, _maxBrakeTime);
+    private readonly double _brakeTime = StopTime(brakeDistance, speed);
 
     public sealed override double Duration => _brakeTime + StandingTime + _brakeTime;
 
@@ -50,14 +47,8 @@ public abstract class StandingTrick(double speed, double ridingPitch, double bra
         }
         time -= StandingTime;
 
-        {
-            double u = Math.Min(time / _brakeTime, 1), eased = Ease(u);
-            TrickPose last = Stand(StandingTime);
-            return new TrickPose(Mix(last.Pitch, ridingPitch, eased) + _startTip * Bump(u), eased,
-                Travel: 2 * brakeDistance + last.Travel - Brake(1 - u, brakeDistance, speed, _brakeTime));
-        }
+        TrickPose last = Stand(StandingTime);
+        TrickPose start = RideOff(time, _brakeTime, last.Pitch, ridingPitch, brakeDistance, speed);
+        return start with { Travel = brakeDistance + last.Travel + start.Travel };
     }
-
-    /// <summary>From 0 up to 1 in the middle, and back to 0.</summary>
-    private static double Bump(double u) => 16 * u * u * (1 - u) * (1 - u);
 }

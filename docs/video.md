@@ -61,7 +61,8 @@ Rules to keep:
 
 1. Add the trick to the game, with its key in the commands panel (`game/scenes/ui/commands.tscn`).
 2. Add its key and name to `$tricks`, at the top of `video/film.ps1`. The script warns about keys of the panel that
-   aren't in this list.
+   aren't in this list. If a key isn't a trick, such as the one that switches between riding and racing, add it to
+   `$notTricks` instead.
 3. Run `./video/film.ps1 -Preview`, look at the pictures, then film.
 
 There is nothing else to set for a trick: the script finds by itself where it happens, and centers it.
@@ -76,7 +77,7 @@ top right Dizzy     7.70   5.70 11.90   3.60
 ```
 
 It stops if a number is negative: something would be cut off. It counts the unicycle and what floats around its head,
-but not its shadow. To make room, change the view in `_views`, in `video/Video.cs`:
+but neither its shadow nor its skid marks. To make room, change the view in `_views`, in `video/Video.cs`:
 
 - **Not enough room on one side, too much on the other:** move what the camera looks at. A higher Y leaves more room at the top
   and less at the bottom.

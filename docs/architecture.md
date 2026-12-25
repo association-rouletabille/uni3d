@@ -26,7 +26,7 @@ uni3d/
     │   │                  commands in the main one)
     │   └── unicycle/      the main character: its model, ride and tricks
     ├── scripts/           shared scripts and autoloads
-    ├── shaders/           (empty for now) toon shading, outlines, procedural texture shaders
+    ├── shaders/           procedural texture shaders (skid marks); later, toon shading and outlines
     ├── materials/         (empty for now) .tres materials and procedural texture resources
     └── audio/             (empty for now) FM synth and procedural music code
 ```
@@ -69,7 +69,9 @@ Everything is in `game/scenes/unicycle/`:
 - `Unicycle.cs` is the model. It also places the parts at each frame: rolling wheel, floating pedals, saddle on springs,
   and squash and stretch that keeps the volume of the wheel and frame.
 - `Rider.cs` rides it around a figure eight (`FigureEight.cs`) and starts the tricks when the cranks are in the
-  right position.
+  right position. The R key switches between riding and racing: faster, and leaning more forward.
+- `Trail.cs` is what it follows: the figure eight or, after a hard brake, the way back to it (`Detour.cs`). It tries many
+  curves and keeps the one that is short without sharp turns. All the tricks also work on the way back.
 - Each trick is a `Trick`: a curve that gives a pose at any time. `StandingTrick` is for those done on the spot, between
   a stop and a start, and `JumpTrack` writes a series of jumps. The saddle acts as the head (`SaddlePose`).
 
@@ -81,6 +83,7 @@ Everything is in `game/scenes/unicycle/`:
 | E | `Excited.cs` | bounces around like a puppy |
 | P | `Puzzled.cs` | leans back and cocks its head, under a fan of question marks (`QuestionMarks.cs`) |
 | D | `Dizzy.cs` | stops dead, then zigzags under a ring of stars that pop out of white bubbles (`StarRing.cs`) |
+| B | `HardBrake.cs` | locks the wheel and skids straight ahead, further when faster, leaving marks that fade away (`SkidMarks.cs`), then rides back to the figure eight |
 
 The real unicycle it is based on, with its dimensions and sources, is in [notes.md](../notes.md#references).
 

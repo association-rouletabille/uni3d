@@ -16,7 +16,9 @@ $tricks = @(
     @{ Key = 'E'; Name = 'Excited' }
     @{ Key = 'P'; Name = 'Puzzled' }
     @{ Key = 'D'; Name = 'Dizzy' }
+    @{ Key = 'B'; Name = 'Hard brake' }
 )
+$notTricks = @('R')   # other keys of the commands panel
 $fps = 60
 $atOnce = 4   # tricks filmed at the same time
 
@@ -36,7 +38,7 @@ foreach ($tool in $godot, 'dotnet', 'ffmpeg') {
 $panel = Get-Content -Raw (Join-Path $repo 'game/scenes/ui/commands.tscn')
 foreach ($match in [regex]::Matches($panel, 'text = "(\w)"')) {
     $key = $match.Groups[1].Value
-    if ($key -notin $tricks.Key) { Write-Warning "Key $key of the commands panel is not in the video: add it to film.ps1." }
+    if ($key -notin $tricks.Key + $notTricks) { Write-Warning "Key $key of the commands panel is not in the video: add it to film.ps1." }
 }
 
 # Runs Godot once per trick, several at a time.

@@ -43,13 +43,13 @@ Style inspiration:
 ## Ideas & thoughts
 
 - Start tricks without waiting for the cranks: a quick low hop with a partial crank flip that lands them where the trick
-  needs them. Today the ride slows down first (0.3 s), then rolls until the cranks line up (up to half a turn, 0.7 s).
+  needs them. Today the ride slows down first (0.3 s, 1 s when racing), then rolls until the cranks line up (up to half a turn, 0.7 s).
   - Half a turn is the most it ever has to flip, as the two cranks are interchangeable. Skip the hop when they are nearly
     lined up already.
   - Aim for the crank angle at landing, minus what the wheel still turns while braking. Slow down during the hop too.
   - The wheel has to spin in the air independently of the distance covered, which `Unicycle.Roll` ties together.
   - Unlike a hop on request (below), it has to work from any crank angle, even vertical: keep it low, and cartoonish.
-  - Dizzy doesn't need it: it already starts anywhere.
+  - Dizzy and the hard brake don't need it: they already start anywhere.
   - The hop trick already opens with two small hops: one more may look repetitive, so the flip could replace the first.
 - Hopping while riding, depending on the crank angle: full height within about 25° of level pedals, fading to a tiny hop
   near vertical (dead spot: the lower leg is almost straight, and the feet can't control the wheel). Buffer the key press

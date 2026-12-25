@@ -18,10 +18,11 @@ namespace Uni3D;
 /// <param name="Lean">How far it all leans to the left, on top of the lean of a turn.</param>
 /// <param name="Stars">The ones that circle around its head.</param>
 /// <param name="Questions">Size of the <see cref="QuestionMarks"/> above its head: 0 = none, 1 = normal.</param>
+/// <param name="Skid">How many of the meters of Travel it slid, without turning the wheel.</param>
 public readonly record struct TrickPose(
     double Pitch, double Riding, double Travel = 0, double Offset = 0, double Lift = 0, double Stretch = 1,
     Spot Spot = default, SaddlePose Saddle = default, double Swerve = 0, double Lean = 0, Stars Stars = default,
-    double Questions = 0);
+    double Questions = 0, double Skid = 0);
 
 /// <summary>A place reached by hopping, so without turning the wheel.</summary>
 /// <param name="Ahead">In meters.</param>
@@ -42,12 +43,17 @@ public readonly record struct Stars(double Age, double Fade);
 /// <param name="Lift">Meters up. It never goes further than the springs allow.</param>
 /// <param name="Steady">Holds it at its height above the frame: 0 = bounces freely on its springs, 1 = not at all.</param>
 /// <param name="Turn">Turns left > 0 around the vertical, whatever its other angles. Yaw is around its own axis.</param>
+/// <param name="Ahead">Meters forward.</param>
+/// <param name="Level">1 = stays horizontal when the frame tips, 0 = tips with it.</param>
 public readonly record struct SaddlePose(double Pitch = 0, double Yaw = 0, double Roll = 0, double Side = 0, double Lift = 0,
-    double Steady = 0, double Turn = 0);
+    double Steady = 0, double Turn = 0, double Ahead = 0, double Level = 0);
 
-/// <summary>A movement written as a function of time. It starts and ends at riding speed.</summary>
+/// <summary>A movement written as a function of time. It ends at riding speed.</summary>
 public abstract class Trick
 {
+    private const double _maxStopTime = 0.6;  // seconds, for very slow rides
+    private const double _startTip = 4 * Math.PI / 180;    // the frame tips forward this much more while speeding up
+
     /// <summary>In seconds.</summary>
     public abstract double Duration { get; }
 
@@ -60,7 +66,21 @@ public abstract class Trick
     protected static double Brake(double u, double distance, double speed, double duration) =>
         distance * u * u * (3 - 2 * u) + speed * duration * u * (1 - u) * (1 - u);
 
+    /// <summary>Seconds to stop within this distance: twice the time it takes at full speed, a constant deceleration.</summary>
+    protected static double StopTime(double distance, double speed) => Math.Min(2 * distance / speed, _maxStopTime);
+
+    /// <summary>From standing still to "speed" within "distance" and "duration". Its Travel starts at 0.</summary>
+    protected static TrickPose RideOff(double time, double duration, double standingPitch, double ridingPitch, double distance, double speed)
+    {
+        double u = Math.Min(time / duration, 1), eased = Ease(u);
+        return new TrickPose(Mix(standingPitch, ridingPitch, eased) + _startTip * Bump(u), eased,
+            Travel: distance - Brake(1 - u, distance, speed, duration));
+    }
+
     protected static double Mix(double a, double b, double t) => a + (b - a) * t;
+
+    /// <summary>From 0 up to 1 in the middle, and back to 0.</summary>
+    protected static double Bump(double u) => 16 * u * u * (1 - u) * (1 - u);
 
     /// <summary>From 0 to 1, starting and stopping gently.</summary>
     protected static double Ease(double u) => u * u * (3 - 2 * u);

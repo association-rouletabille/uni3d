@@ -58,4 +58,7 @@ public sealed class FigureEight
         double sin = Math.Sin(_t);
         _t = (_t + distance * Math.Sqrt(1 + sin * sin) / Size) % Math.Tau;
     }
+
+    /// <summary>Another one, at the same place.</summary>
+    public FigureEight Copy() => new() { Size = Size, _t = _t };
 }
